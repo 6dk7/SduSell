@@ -26,7 +26,7 @@ Demo login after seeding: `demo@sdusell.kz` / `password123`.
 Other commands:
 
 ```bash
-npm test                              # 10 discovery API tests, use a throwaway database
+npm test                              # discovery and chat API tests, use throwaway databases
 node server/seed.js --reset           # wipe everything and reseed
 PORT=8080 npm start                   # change the port
 ```
@@ -39,30 +39,31 @@ PORT=8080 npm start                   # change the port
 - Browse with search (works for Russian and English), category, city, price range, condition and sort
 - Listing page with gallery, "Show phone number", WhatsApp link, seller info and view count
 - Favorites and a "My listings" page
+- In-app buyer/seller conversations per listing, unread counts and saved message history
 - SDU Finds (`/#/discover`): swipeable discovery cards, saved interests, persistent hidden listings and explained recommendations
 - Works on phones; keyboard focus is visible; reduced motion is respected
 
 ## Project layout
 
 ```
-server/            unchanged: HTTP server, routes, SQLite, auth, seed data
+server/            HTTP server, routes, SQLite, auth, seed data
 index.html         Vite entry (mounts #root)
 vite.config.js     React plugin + dev proxy to the API
 public/assets/     logo, copied as is into dist/
 src/
   main.jsx         entry: providers + <App />
   App.jsx          layout and hash routes
-  styles.css       design (unchanged)
-  context/         Session (user, token, categories/cities) and UI (toast, dialog)
+  styles.css       marketplace and chat design
+  context/         Session, UI (toast, dialog), Chat (shared inbox and unread counts)
   lib/             api.js, router.js (hash routing hook), hooks.js (useFetch), format.js, categories.js
   components/      Header/Footer, AuthDialog, FavToggle, ListingCard, Field, Artwork, States
-  pages/           Home, Discovery, Listing, Sell (new + edit), Mine, Favorites
+  pages/           Home, Discovery, Listing, Sell (new + edit), Mine, Favorites, Messages
 tests/             server tests (node --test)
 data/              created on first run: sdusell.db and uploads/ (not committed)
 dist/              build output served by the Node server (not committed)
 ```
 
-Routes are the same hash URLs as before: `#/`, `#/listing/3`, `#/sell`, `#/edit/3`, `#/me`, `#/favorites`, `#/discover`.
+Routes: `#/`, `#/listing/3`, `#/sell`, `#/edit/3`, `#/me`, `#/favorites`, `#/discover`, `#/messages`, `#/messages/1`.
 
 ## API
 
@@ -77,6 +78,12 @@ Send `Authorization: Bearer <token>` for the routes marked with a lock. All bodi
 | POST | `/api/auth/login` | `email, password` returns `token, user` |
 | POST | `/api/auth/logout` | 🔒 |
 | GET | `/api/auth/me` | 🔒 |
+| GET | `/api/conversations` | 🔒 your conversations and total `unread_count` |
+| POST | `/api/conversations` | 🔒 `{ "listing_id": 3 }`; opens or reuses a conversation with the seller |
+| GET | `/api/conversations/:id` | 🔒 participant only; listing details and other participant |
+| GET | `/api/conversations/:id/messages` | 🔒 latest 50 ascending; `before=<id>` loads older 50, `after=<id>` loads next 100; returns `items, has_more` |
+| POST | `/api/conversations/:id/messages` | 🔒 `{ "body": "Hello!", "client_id": "unique-request-id" }`; text 1–2000 characters; retrying the same ID is idempotent |
+| POST | `/api/conversations/:id/read` | 🔒 `{ "message_id": 12 }`; advances your read position without marking newer arrivals as read |
 | PUT | `/api/auth/me` | 🔒 `name, phone, city` |
 | GET | `/api/listings` | query: `q, category, city, min, max, condition, sort, page, limit, seller` |
 | GET | `/api/listings?mine=1` | 🔒 your listings, including sold |
@@ -111,7 +118,7 @@ This is a solid course project, not a production service. Things to add first:
 ## Ideas for next steps
 
 - Kazakh and Russian interface language switch
-- Chat between buyer and seller instead of phone and WhatsApp only
+- Photo attachments and optional real-time delivery for chat
 - Profile page where users edit their name, phone and city (the API already has `PUT /api/auth/me`)
 - Promoted listings, saved searches, listing expiry after 30 days
 
@@ -120,3 +127,13 @@ This is a solid course project, not a production service. Things to add first:
 Open `http://localhost:3000/#/discover`. Save a listing to influence recommendations; use “Not for me” to hide it. Guests can browse without logging in. A collection ends after the available listings or 100 cards.
 
 The rule-based algorithm prioritizes favorite categories and mixes in other categories. It excludes sold, owned, saved and hidden listings. Preferences persist in SQLite; ordinary skips only last for the current collection.
+
+## Buyer and seller chat
+
+Log in, open another user's active listing, and choose **Message seller**. Find your conversations through the message icon or **Messages** in the account menu. A seller without a phone number can still receive messages. Each buyer gets one conversation per listing; only the two participants can access its details, messages or read position.
+
+The open conversation checks for new messages every three seconds; the shared inbox and unread badge update every five seconds. Polling pauses while the tab is hidden and resumes when it becomes visible. This version uses HTTP polling, without WebSockets, email or push notifications. Enter sends a message; Shift + Enter adds a new line. Earlier messages load in batches. Failed sends retain the text and reuse a request ID when retried to prevent duplicates after a lost response.
+
+Messages and independent read positions persist in SQLite. A conversation is marked as read while visible and scrolled to the latest messages. Existing conversations remain available after an item is sold or deleted; a deleted listing keeps its title, price and cover snapshot in the conversation. The new tables are created automatically on startup, preserving existing accounts and listings.
+
+For a demo, use two accounts in separate browser profiles (or normal/private windows): start a conversation as the buyer, reply as the seller, and check the unread badge before opening the conversation. API tests use temporary databases and cover participant isolation, validation, retries, read positions, history pagination and sold/deleted listings.

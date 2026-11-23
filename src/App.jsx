@@ -9,6 +9,7 @@ import Home from './pages/Home.jsx';
 import Listing from './pages/Listing.jsx';
 import Mine from './pages/Mine.jsx';
 import Sell from './pages/Sell.jsx';
+import Messages from './pages/Messages.jsx';
 
 function Page() {
   const { parts } = useRoute();
@@ -20,6 +21,7 @@ function Page() {
   if (first === 'edit' && second) return <Sell key={second} editId={Number(second)} />;
   if (first === 'me') return <Mine />;
   if (first === 'favorites') return <Favorites />;
+  if (first === 'messages') return <Messages conversationId={second ? Number(second) : null} />;
   return <NotFound />;
 }
 

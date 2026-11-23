@@ -9,6 +9,9 @@ import { formatNumber, memberSince, money, prettyPhone, timeAgo, whatsappLink } 
 import { useFetch, useTitle } from '../lib/hooks.js';
 import { deleteListing, toggleSold } from '../lib/listingActions.js';
 import { navigate } from '../lib/router.js';
+import { useOpenAuth } from '../components/AuthDialog.jsx';
+import { MessageIcon } from '../components/MessageIcon.jsx';
+import { useChat } from '../context/Chat.jsx';
 
 function Gallery({ l }) {
   const [i, setI] = useState(0);
@@ -34,7 +37,21 @@ function Gallery({ l }) {
 
 function Contact({ l, isOwner, reload }) {
   const { toast, confirmAction } = useUI();
+  const { user } = useSession();
+  const { refresh } = useChat();
+  const openAuth = useOpenAuth();
   const [revealed, setRevealed] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const startChat = async () => {
+    if (!user) return openAuth('login', 'Log in to message the seller');
+    setStarting(true);
+    try {
+      const { conversation } = await api('/conversations', { method: 'POST', body: { listing_id: l.id } });
+      refresh();
+      navigate(`#/messages/${conversation.id}`);
+    } catch (error) { toast(error.message); }
+    finally { setStarting(false); }
+  };
 
   if (isOwner) {
     return (
@@ -51,13 +68,15 @@ function Contact({ l, isOwner, reload }) {
     );
   }
   if (l.status === 'sold') return <div className="contact"><p className="muted">This item has been sold.</p></div>;
-  if (!l.seller.phone) return <div className="contact"><p className="muted">The seller has not added a phone number yet.</p></div>;
   return (
     <div className="contact">
-      {revealed
-        ? <a className="btn btn-primary btn-block phone" href={`tel:${l.seller.phone}`}>{prettyPhone(l.seller.phone)}</a>
-        : <button className="btn btn-primary btn-block" type="button" onClick={() => setRevealed(true)}>Show phone number</button>}
-      <a className="btn btn-quiet btn-block" href={whatsappLink(l.seller.phone, l.title)} target="_blank" rel="noopener">Write on WhatsApp</a>
+      <button className="btn btn-primary btn-block" type="button" disabled={starting} onClick={startChat}><MessageIcon />{starting ? 'Opening chat…' : 'Message seller'}</button>
+      {l.seller.phone && <>
+        {revealed
+          ? <a className="btn btn-quiet btn-block phone" href={`tel:${l.seller.phone}`}>{prettyPhone(l.seller.phone)}</a>
+          : <button className="btn btn-quiet btn-block" type="button" onClick={() => setRevealed(true)}>Show phone number</button>}
+        <a className="btn btn-quiet btn-block" href={whatsappLink(l.seller.phone, l.title)} target="_blank" rel="noopener">Write on WhatsApp</a>
+      </>}
     </div>
   );
 }

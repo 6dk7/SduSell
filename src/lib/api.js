@@ -13,9 +13,10 @@ export function setAuth(nextToken, onExpired) {
 }
 
 export async function api(path, { method = 'GET', body } = {}) {
+  const requestToken = token;
   const headers = {};
   if (body !== undefined) headers['Content-Type'] = 'application/json';
-  if (token) headers.Authorization = `Bearer ${token}`;
+  if (requestToken) headers.Authorization = `Bearer ${requestToken}`;
   let res;
   try {
     res = await fetch(`/api${path}`, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
@@ -25,7 +26,7 @@ export async function api(path, { method = 'GET', body } = {}) {
   let data = null;
   try { data = await res.json(); } catch { /* empty body */ }
   if (!res.ok) {
-    if (res.status === 401 && token) onUnauthorized(); // session expired
+    if (res.status === 401 && requestToken && token === requestToken) onUnauthorized(); // only expire the session that made this request
     throw new ApiError(res.status, (data && data.error) || 'Something went wrong. Try again.');
   }
   return data;

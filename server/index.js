@@ -115,6 +115,8 @@ function resolveImages(list) {
 function deleteUploadFiles(urls) {
   for (const u of urls) {
     const name = path.basename(u);
+    // A conversation keeps its item thumbnail even after the listing is removed.
+    if (db.prepare('SELECT 1 FROM conversations WHERE listing_cover = ? LIMIT 1').get(u)) continue;
     if (/^[a-f0-9]{24}\.(png|jpg|webp)$/.test(name)) fs.rm(path.join(UPLOAD_DIR, name), { force: true }, () => {});
   }
 }
@@ -271,6 +273,53 @@ function ownedListing(id, user) {
   return row;
 }
 
+// ---------- conversations ----------
+function positiveId(value, message = 'Conversation not found', status = 404) {
+  // Reject fractions, exponents and whitespace rather than silently coercing them.
+  if (!['string', 'number'].includes(typeof value) || !/^[1-9]\d*$/.test(String(value)) || !Number.isSafeInteger(Number(value))) {
+    throw new HttpError(status, message);
+  }
+  return Number(value);
+}
+
+function participantConversation(id, user) {
+  const conversation = db.prepare('SELECT * FROM conversations WHERE id = ? AND (buyer_id = ? OR seller_id = ?)')
+    .get(positiveId(id), user.id, user.id);
+  if (!conversation) throw new HttpError(404, 'Conversation not found');
+  return conversation;
+}
+
+function conversationRows(userId, id) {
+  const rows = db.prepare(`
+    SELECT c.id, c.listing_id,
+      COALESCE(l.title, c.listing_title) AS listing_title,
+      COALESCE(l.price, c.listing_price) AS listing_price,
+      COALESCE((SELECT url FROM images WHERE listing_id = l.id ORDER BY position LIMIT 1), c.listing_cover) AS listing_cover,
+      COALESCE(l.status, 'deleted') AS listing_status,
+      other.id AS other_id, other.name AS other_name,
+      (SELECT COUNT(*) FROM messages unread
+        WHERE unread.conversation_id = c.id AND unread.sender_id != ?
+          AND unread.id > CASE WHEN c.buyer_id = ? THEN c.buyer_read_id ELSE c.seller_read_id END) AS unread_count,
+      m.id AS message_id, m.body AS message_body, m.sender_id AS message_sender_id, m.created_at AS message_created_at,
+      c.updated_at
+    FROM conversations c
+    LEFT JOIN listings l ON l.id = c.listing_id
+    JOIN users other ON other.id = CASE WHEN c.buyer_id = ? THEN c.seller_id ELSE c.buyer_id END
+    LEFT JOIN messages m ON m.id = (SELECT MAX(last.id) FROM messages last WHERE last.conversation_id = c.id)
+    WHERE (c.buyer_id = ? OR c.seller_id = ?) ${id === undefined ? '' : 'AND c.id = ?'}
+    ORDER BY c.updated_at DESC, m.id DESC, c.id DESC`).all(userId, userId, userId, userId, userId, ...(id === undefined ? [] : [id]));
+  return rows.map((row) => ({
+    id: row.id, listing_id: row.listing_id, listing_title: row.listing_title,
+    listing_price: row.listing_price, listing_cover: row.listing_cover, listing_status: row.listing_status,
+    other_user: { id: row.other_id, name: row.other_name }, unread_count: row.unread_count,
+    last_message: row.message_id === null ? null : {
+      id: row.message_id, body: row.message_body, sender_id: row.message_sender_id, created_at: row.message_created_at,
+    }, updated_at: row.updated_at,
+  }));
+}
+
+const MESSAGE_COLUMNS = 'id, conversation_id, sender_id, body, client_id, created_at';
+
 // ---------- routes ----------
 const routes = [];
 const route = (method, pattern, handler) => {
@@ -323,6 +372,101 @@ route('PUT', '/api/auth/me', async (req) => {
   const phone = cleanPhone(b.phone);
   db.prepare('UPDATE users SET name = ?, phone = ?, city = ? WHERE id = ?').run(name, phone, city, user.id);
   return { user: auth.getUserFromToken(bearer(req)) };
+});
+
+route('GET', '/api/conversations', (req) => {
+  const user = requireUser(req);
+  const items = conversationRows(user.id);
+  return { items, unread_count: items.reduce((total, item) => total + item.unread_count, 0) };
+});
+
+route('POST', '/api/conversations', async (req) => {
+  const user = requireUser(req);
+  const b = await readJson(req);
+  if (!b || typeof b !== 'object' || Array.isArray(b)) throw new HttpError(400, 'Please choose a listing');
+  const listingId = positiveId(b.listing_id, 'Please choose a valid listing', 400);
+  const listing = db.prepare("SELECT id, user_id, title, price FROM listings WHERE id = ? AND status = 'active'").get(listingId);
+  if (!listing) throw new HttpError(404, 'Listing not found or no longer available');
+  if (listing.user_id === user.id) throw new HttpError(403, 'You cannot message yourself');
+  const existing = db.prepare('SELECT id FROM conversations WHERE listing_id = ? AND buyer_id = ?').get(listingId, user.id);
+  if (existing) return { conversation: conversationRows(user.id, existing.id)[0] };
+  const cover = db.prepare('SELECT url FROM images WHERE listing_id = ? ORDER BY position LIMIT 1').get(listingId);
+  const result = db.prepare(`INSERT INTO conversations (listing_id, buyer_id, seller_id, listing_title, listing_price, listing_cover)
+    VALUES (?, ?, ?, ?, ?, ?)`).run(listing.id, user.id, listing.user_id, listing.title, listing.price, cover?.url || null);
+  return { status: 201, body: { conversation: conversationRows(user.id, Number(result.lastInsertRowid))[0] } };
+});
+
+route('GET', '/api/conversations/:id', (req, p) => {
+  const user = requireUser(req);
+  const conversation = participantConversation(p.id, user);
+  return { conversation: conversationRows(user.id, conversation.id)[0] };
+});
+
+route('GET', '/api/conversations/:id/messages', (req, p, url) => {
+  const user = requireUser(req);
+  const conversation = participantConversation(p.id, user);
+  const params = url.searchParams;
+  if (params.has('before') && params.has('after')) throw new HttpError(400, 'Use either before or after');
+  const after = params.has('after');
+  const cursorName = after ? 'after' : 'before';
+  const hasCursor = params.has(cursorName);
+  const cursor = hasCursor ? positiveId(params.get(cursorName), 'Invalid message cursor', 400) : null;
+  if (hasCursor && !db.prepare('SELECT 1 FROM messages WHERE conversation_id = ? AND id = ?').get(conversation.id, cursor)) {
+    throw new HttpError(400, 'Invalid message cursor');
+  }
+  const limit = after ? 100 : 50;
+  const items = db.prepare(`SELECT ${MESSAGE_COLUMNS} FROM messages WHERE conversation_id = ?
+    ${hasCursor ? `AND id ${after ? '>' : '<'} ?` : ''} ORDER BY id ${after ? 'ASC' : 'DESC'} LIMIT ?`)
+    .all(conversation.id, ...(hasCursor ? [cursor] : []), limit + 1);
+  const hasMore = items.length > limit;
+  if (hasMore) items.pop();
+  if (!after) items.reverse();
+  return { items, has_more: hasMore };
+});
+
+route('POST', '/api/conversations/:id/messages', async (req, p) => {
+  const user = requireUser(req);
+  const b = await readJson(req);
+  const conversation = participantConversation(p.id, user);
+  if (!b || typeof b !== 'object' || Array.isArray(b) || typeof b.body !== 'string') {
+    throw new HttpError(400, 'Message must contain text');
+  }
+  const body = b.body.trim();
+  if (!body || body.length > 2000 || body.includes('\0')) throw new HttpError(400, 'Message must be between 1 and 2000 characters and contain no null characters');
+  if (typeof b.client_id !== 'string' || !/^[A-Za-z0-9_-]{8,80}$/.test(b.client_id)) {
+    throw new HttpError(400, 'A valid message client_id is required');
+  }
+  const existing = db.prepare(`SELECT ${MESSAGE_COLUMNS} FROM messages WHERE conversation_id = ? AND sender_id = ? AND client_id = ?`)
+    .get(conversation.id, user.id, b.client_id);
+  if (existing) {
+    if (existing.body !== body) throw new HttpError(409, 'This message ID was already used for different text');
+    return { message: existing };
+  }
+  db.exec('BEGIN');
+  try {
+    const result = db.prepare('INSERT INTO messages (conversation_id, sender_id, body, client_id) VALUES (?, ?, ?, ?)')
+      .run(conversation.id, user.id, body, b.client_id);
+    db.prepare("UPDATE conversations SET updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = ?").run(conversation.id);
+    const message = db.prepare(`SELECT ${MESSAGE_COLUMNS} FROM messages WHERE id = ?`).get(Number(result.lastInsertRowid));
+    db.exec('COMMIT');
+    return { status: 201, body: { message } };
+  } catch (err) { db.exec('ROLLBACK'); throw err; }
+});
+
+route('POST', '/api/conversations/:id/read', async (req, p) => {
+  const user = requireUser(req);
+  const b = await readJson(req);
+  const conversation = participantConversation(p.id, user);
+  if (!b || typeof b !== 'object' || Array.isArray(b) || b.message_id === undefined) {
+    throw new HttpError(400, 'Please supply the last displayed message ID');
+  }
+  const id = b.message_id === 0 ? 0 : positiveId(b.message_id, 'Invalid message ID', 400);
+  if (id && !db.prepare('SELECT 1 FROM messages WHERE conversation_id = ? AND id = ?').get(conversation.id, id)) {
+    throw new HttpError(400, 'Message does not belong to this conversation');
+  }
+  const column = conversation.buyer_id === user.id ? 'buyer_read_id' : 'seller_read_id';
+  db.prepare(`UPDATE conversations SET ${column} = MAX(${column}, ?) WHERE id = ?`).run(id, conversation.id);
+  return { ok: true };
 });
 
 route('GET', '/api/listings', (req, _p, url) => listListings(url, auth.getUserFromToken(bearer(req))));
@@ -399,6 +543,11 @@ route('DELETE', '/api/listings/:id', (req, p) => {
   const id = Number(p.id);
   ownedListing(id, user);
   const urls = db.prepare('SELECT url FROM images WHERE listing_id = ?').all(id).map((i) => i.url);
+  // Keep the current title, price and cover in existing chats before the FK becomes NULL.
+  db.prepare(`UPDATE conversations SET listing_title = (SELECT title FROM listings WHERE id = ?),
+    listing_price = (SELECT price FROM listings WHERE id = ?),
+    listing_cover = (SELECT url FROM images WHERE listing_id = ? ORDER BY position LIMIT 1)
+    WHERE listing_id = ?`).run(id, id, id, id);
   db.prepare('DELETE FROM listings WHERE id = ?').run(id);
   deleteUploadFiles(urls);
   return { ok: true };

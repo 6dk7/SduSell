@@ -3,6 +3,8 @@ import { useSession } from '../context/Session.jsx';
 import { useUI } from '../context/UI.jsx';
 import { filtersToHash, navigate, readFilters, useRoute } from '../lib/router.js';
 import { useOpenAuth } from './AuthDialog.jsx';
+import { useChat } from '../context/Chat.jsx';
+import { MessageIcon } from './MessageIcon.jsx';
 
 function AccountMenu() {
   const { user, logout } = useSession();
@@ -33,6 +35,7 @@ function AccountMenu() {
         <p className="menu-name">{user.name}</p>
         <a href="#/me">My listings</a>
         <a href="#/favorites">Favorites</a>
+        <a href="#/messages">Messages</a>
         <button type="button" onClick={doLogout}>Log out</button>
       </div>
     </details>
@@ -41,10 +44,15 @@ function AccountMenu() {
 
 function Actions() {
   const { user } = useSession();
+  const { unread_count } = useChat();
   const openAuth = useOpenAuth();
   return (
     <nav className="actions" id="actions" aria-label="Account">
       <a className="discover-link" href="#/discover">Finds</a>
+      {user && <a className="messages-link" href="#/messages" aria-label={`Messages${unread_count ? `, ${unread_count} unread` : ''}`}>
+        <MessageIcon />
+        {unread_count > 0 && <span className="unread-badge" aria-hidden="true">{unread_count > 99 ? '99+' : unread_count}</span>}
+      </a>}
       {!user && <button className="link-btn" type="button" onClick={() => openAuth('login')}>Log in</button>}
       <a className="btn btn-sun" href="#/sell">+ Sell</a>
       {user && <AccountMenu />}

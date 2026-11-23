@@ -62,10 +62,38 @@ CREATE TABLE IF NOT EXISTS discovery_reactions (
   PRIMARY KEY (user_id, listing_id)
 );
 
+CREATE TABLE IF NOT EXISTS conversations (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  listing_id     INTEGER REFERENCES listings(id) ON DELETE SET NULL,
+  buyer_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  seller_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  listing_title  TEXT NOT NULL,
+  listing_price  INTEGER NOT NULL,
+  listing_cover  TEXT,
+  buyer_read_id  INTEGER NOT NULL DEFAULT 0,
+  seller_read_id INTEGER NOT NULL DEFAULT 0,
+  updated_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
+  UNIQUE (listing_id, buyer_id),
+  CHECK (buyer_id != seller_id)
+);
+
+CREATE TABLE IF NOT EXISTS messages (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  conversation_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+  sender_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  body            TEXT NOT NULL CHECK (length(body) BETWEEN 1 AND 2000),
+  client_id       TEXT NOT NULL,
+  created_at      TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
+  UNIQUE (conversation_id, sender_id, client_id)
+);
+
 CREATE INDEX IF NOT EXISTS idx_listings_category ON listings(category);
 CREATE INDEX IF NOT EXISTS idx_listings_city     ON listings(city);
 CREATE INDEX IF NOT EXISTS idx_listings_user     ON listings(user_id);
 CREATE INDEX IF NOT EXISTS idx_images_listing    ON images(listing_id);
+CREATE INDEX IF NOT EXISTS idx_conversations_buyer ON conversations(buyer_id, updated_at);
+CREATE INDEX IF NOT EXISTS idx_conversations_seller ON conversations(seller_id, updated_at);
+CREATE INDEX IF NOT EXISTS idx_messages_conversation ON messages(conversation_id, id);
 `);
 
 const CATEGORIES = [
