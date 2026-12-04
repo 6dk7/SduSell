@@ -23,6 +23,8 @@ export function SessionProvider({ children }) {
     } catch { /* storage blocked */ }
   }, []);
 
+  const updateUser = useCallback((nextUser) => setUser(nextUser), []);
+
   useEffect(() => {
     let cancelled = false;
     setAuth(readToken(), () => setSession(null, null));
@@ -41,6 +43,6 @@ export function SessionProvider({ children }) {
     setSession(null, null);
   }, [setSession]);
 
-  const value = useMemo(() => ({ user, meta, ready, setSession, logout }), [user, meta, ready, setSession, logout]);
+  const value = useMemo(() => ({ user, meta, ready, setSession, updateUser, logout }), [user, meta, ready, setSession, updateUser, logout]);
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

@@ -8,6 +8,7 @@ import Favorites from './pages/Favorites.jsx';
 import Home from './pages/Home.jsx';
 import Listing from './pages/Listing.jsx';
 import Mine from './pages/Mine.jsx';
+import Profile from './pages/Profile.jsx';
 import Sell from './pages/Sell.jsx';
 import Messages from './pages/Messages.jsx';
 
@@ -22,6 +23,7 @@ function Page() {
   if (first === 'me') return <Mine />;
   if (first === 'favorites') return <Favorites />;
   if (first === 'messages') return <Messages conversationId={second ? Number(second) : null} />;
+  if (first === 'profile') return <Profile />;
   return <NotFound />;
 }
 

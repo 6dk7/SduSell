@@ -21,6 +21,18 @@ npm run dev:server   # API on http://localhost:3000
 npm run dev          # React app on http://localhost:5173, proxies /api and /uploads to :3000
 ```
 
+On Windows PowerShell, to use the React app at `http://localhost:5174` with an API server at `http://localhost:3001`, run these in two terminals:
+
+```powershell
+$env:PORT = "3001"
+npm run dev:server
+```
+
+```powershell
+$env:PORT = "3001"
+npm run dev -- --port 5174
+```
+
 Demo login after seeding: `demo@sdusell.kz` / `password123`.
 
 Other commands:
@@ -40,13 +52,15 @@ PORT=8080 npm start                   # change the port
 - Listing page with gallery, "Show phone number", WhatsApp link, seller info and view count
 - Favorites and a "My listings" page
 - In-app buyer/seller conversations per listing, unread counts and saved message history
+- Profile settings: edit your name, phone and city, and add or remove a profile photo
+- Student email verification preview for official SDU student addresses
 - SDU Finds (`/#/discover`): swipeable discovery cards, saved interests, persistent hidden listings and explained recommendations
 - Works on phones; keyboard focus is visible; reduced motion is respected
 
 ## Project layout
 
 ```
-server/            HTTP server, routes, SQLite, auth, seed data
+server/            HTTP server, routes, SQLite, auth, profile photo upload, seed data
 index.html         Vite entry (mounts #root)
 vite.config.js     React plugin + dev proxy to the API
 public/assets/     logo, copied as is into dist/
@@ -57,13 +71,13 @@ src/
   context/         Session, UI (toast, dialog), Chat (shared inbox and unread counts)
   lib/             api.js, router.js (hash routing hook), hooks.js (useFetch), format.js, categories.js
   components/      Header/Footer, AuthDialog, FavToggle, ListingCard, Field, Artwork, States
-  pages/           Home, Discovery, Listing, Sell (new + edit), Mine, Favorites, Messages
+  pages/           Home, Discovery, Listing, Sell (new + edit), Mine, Favorites, Messages, Profile
 tests/             server tests (node --test)
 data/              created on first run: sdusell.db and uploads/ (not committed)
 dist/              build output served by the Node server (not committed)
 ```
 
-Routes: `#/`, `#/listing/3`, `#/sell`, `#/edit/3`, `#/me`, `#/favorites`, `#/discover`, `#/messages`, `#/messages/1`.
+Routes: `#/`, `#/listing/3`, `#/sell`, `#/edit/3`, `#/me`, `#/favorites`, `#/discover`, `#/messages`, `#/messages/1`, `#/profile`.
 
 ## API
 
@@ -84,7 +98,7 @@ Send `Authorization: Bearer <token>` for the routes marked with a lock. All bodi
 | GET | `/api/conversations/:id/messages` | 🔒 latest 50 ascending; `before=<id>` loads older 50, `after=<id>` loads next 100; returns `items, has_more` |
 | POST | `/api/conversations/:id/messages` | 🔒 `{ "body": "Hello!", "client_id": "unique-request-id" }`; text 1–2000 characters; retrying the same ID is idempotent |
 | POST | `/api/conversations/:id/read` | 🔒 `{ "message_id": 12 }`; advances your read position without marking newer arrivals as read |
-| PUT | `/api/auth/me` | 🔒 `name, phone, city` |
+| PUT | `/api/auth/me` | 🔒 `name, phone, city, avatar?` (avatar is an image data URL or empty string to remove it) |
 | GET | `/api/listings` | query: `q, category, city, min, max, condition, sort, page, limit, seller` |
 | GET | `/api/listings?mine=1` | 🔒 your listings, including sold |
 | GET | `/api/listings?favorites=1` | 🔒 |
@@ -115,11 +129,18 @@ This is a solid course project, not a production service. Things to add first:
 - Report and moderation tools for listings
 - Backups for `data/`
 
+## Profile and student verification
+
+Sign in and open **Profile & verification** from the account menu, or go directly to `http://localhost:3000/#/profile`. The profile form saves a user's name, phone number, city and optional photo through `PUT /api/auth/me`. The browser resizes photos before upload. The server stores the image in `data/uploads/` and records its path in the `users.avatar_url` field in SQLite. Existing databases gain this optional field automatically when the server starts.
+
+The university email panel is a preview only. It accepts an address ending in `@stu.sdu.edu.kz` and shows a clear status message, but it does not send an email, save a verification request, or mark an account verified. Before implementing real verification, confirm accepted student email domains with SDU, then add server-side request storage, rate limits, expiring one-time tokens, confirmation handling and a persisted verification status. A client-side suffix check is not proof of identity.
+
 ## Ideas for next steps
 
 - Kazakh and Russian interface language switch
 - Photo attachments and optional real-time delivery for chat
-- Profile page where users edit their name, phone and city (the API already has `PUT /api/auth/me`)
+- Account email changes, privacy settings and recovery
+- Connect student verification to a mail provider and persisted verified status
 - Promoted listings, saved searches, listing expiry after 30 days
 
 ## SDU Finds

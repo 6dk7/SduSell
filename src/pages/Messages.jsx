@@ -202,10 +202,10 @@ function Conversation({ id, user }) {
     </header>
     <div className="chat-item">
       {c.listing_cover ? <img src={c.listing_cover} alt="" onError={(e) => { e.currentTarget.hidden = true; }} /> : <span className="chat-item-icon"><MessageIcon /></span>}
-      <div>{c.listing_id && c.listing_status === 'active'
+      <div>{c.listing_id && ['active', 'reserved'].includes(c.listing_status)
         ? <a href={`#/listing/${c.listing_id}`}>{c.listing_title}</a>
         : <strong>{c.listing_title}</strong>}
-        <p>{money(c.listing_price)}{c.listing_status !== 'active' && <span className="chat-item-status">{c.listing_status === 'deleted' ? 'Listing removed' : 'Sold'}</span>}</p>
+        <p>{money(c.listing_price)}{c.listing_status !== 'active' && <span className="chat-item-status">{c.listing_status === 'deleted' ? 'Listing removed' : c.listing_status === 'reserved' ? 'Reserved' : 'Sold'}</span>}</p>
       </div>
     </div>
     {error && <div className="chat-notice" role="status">Messages could not update. Your draft is kept. <button type="button" className="link-btn" onClick={() => reload.current()}>Retry</button></div>}

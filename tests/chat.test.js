@@ -143,7 +143,8 @@ test('third parties cannot read, send to, or mark another conversation as read',
 test('opening a chat rejects self-contact, unavailable listings, and malformed listing IDs', async () => {
   listing(1, 1);
   listing(2, 2, 'sold');
-  for (const [listingId, status] of [[1, 403], [2, 404], [999, 404]]) {
+  listing(3, 2, 'reserved');
+  for (const [listingId, status] of [[1, 403], [2, 404], [3, 404], [999, 404]]) {
     assert.equal((await request('/conversations', { method: 'POST', body: { listing_id: listingId } })).status, status);
   }
   for (const body of [null, {}, { listing_id: -1 }, { listing_id: 1.5 }, { listing_id: [1] }, { listing_id: '1 OR 1=1' }]) {
@@ -151,6 +152,23 @@ test('opening a chat rejects self-contact, unavailable listings, and malformed l
     assert.ok([400, 404].includes(result.status), JSON.stringify(result));
   }
   assert.deepEqual((await request('/conversations')).data.items, []);
+});
+
+test('reserved listings hide contact details while existing conversations remain usable', async () => {
+  listing();
+  db.prepare("UPDATE users SET phone = '+77011234567' WHERE id = 2").run();
+  const conversation = await open();
+  const reserved = await request('/listings/1/status', { user: 2, method: 'PATCH', body: { status: 'reserved' } });
+  assert.equal(reserved.status, 200);
+  assert.equal(reserved.data.seller.phone, '+77011234567');
+  const visible = await request('/listings/1');
+  assert.equal(visible.status, 200);
+  assert.equal(visible.data.status, 'reserved');
+  assert.equal(visible.data.seller.phone, '');
+  assert.equal((await request('/conversations', { user: 3, method: 'POST', body: { listing_id: 1 } })).status, 404);
+  assert.equal((await request(`/conversations/${conversation.id}`)).data.conversation.listing_status, 'reserved');
+  assert.equal((await send(conversation.id, 'Can we confirm the pickup?')).status, 201);
+  assert.equal((await request(`/conversations/${conversation.id}/messages`, { user: 2 })).data.items.length, 1);
 });
 
 test('messages are trimmed, preserve plain text, and cannot forge the sender', async () => {

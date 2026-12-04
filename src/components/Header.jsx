@@ -29,10 +29,11 @@ function AccountMenu() {
   return (
     <details className="menu" ref={ref}>
       <summary aria-label="Account menu">
-        <span className="avatar">{user.name.trim().charAt(0).toUpperCase()}</span>
+        {user.avatar_url ? <img className="avatar" src={user.avatar_url} alt="" /> : <span className="avatar">{user.name.trim().charAt(0).toUpperCase()}</span>}
       </summary>
       <div className="menu-panel" onClick={(e) => { if (e.target.closest('a, button')) close(); }}>
         <p className="menu-name">{user.name}</p>
+        <a href="#/profile">Profile &amp; verification</a>
         <a href="#/me">My listings</a>
         <a href="#/favorites">Favorites</a>
         <a href="#/messages">Messages</a>

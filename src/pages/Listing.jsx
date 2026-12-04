@@ -68,6 +68,7 @@ function Contact({ l, isOwner, reload }) {
     );
   }
   if (l.status === 'sold') return <div className="contact"><p className="muted">This item has been sold.</p></div>;
+  if (l.status === 'reserved') return <div className="contact"><p className="muted">This item is reserved. Existing conversations are available in Messages.</p></div>;
   return (
     <div className="contact">
       <button className="btn btn-primary btn-block" type="button" disabled={starting} onClick={startChat}><MessageIcon />{starting ? 'Opening chat…' : 'Message seller'}</button>
@@ -114,7 +115,7 @@ export default function Listing({ id }) {
           <Contact l={l} isOwner={isOwner} reload={reload} />
           {isOwner ? null : <FavToggle listing={l} labelled />}
           <div className="seller">
-            <span className="avatar avatar-lg">{l.seller.name.trim().charAt(0).toUpperCase()}</span>
+            {l.seller.avatar_url ? <img className="avatar avatar-lg" src={l.seller.avatar_url} alt="" /> : <span className="avatar avatar-lg">{l.seller.name.trim().charAt(0).toUpperCase()}</span>}
             <div>
               <p className="seller-name">{l.seller.name}</p>
               <p className="muted">{`On SduSell since ${memberSince(l.seller.created_at)}`}</p>

@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS users (
   name          TEXT NOT NULL,
   email         TEXT NOT NULL UNIQUE COLLATE NOCASE,
   phone         TEXT,
+  avatar_url    TEXT,
   city          TEXT,
   password_hash TEXT NOT NULL,
   created_at    TEXT NOT NULL DEFAULT (datetime('now'))
@@ -36,8 +37,11 @@ CREATE TABLE IF NOT EXISTS listings (
   category    TEXT NOT NULL,
   city        TEXT NOT NULL,
   condition   TEXT NOT NULL DEFAULT 'used',    -- new | used
+  listing_type TEXT NOT NULL DEFAULT 'sell',   -- sell | exchange | free | wanted
+  subject     TEXT,
+  course      TEXT,
   negotiable  INTEGER NOT NULL DEFAULT 0,
-  status      TEXT NOT NULL DEFAULT 'active',  -- active | sold
+  status      TEXT NOT NULL DEFAULT 'active',  -- active | reserved | sold
   views       INTEGER NOT NULL DEFAULT 0,
   created_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -96,6 +100,15 @@ CREATE INDEX IF NOT EXISTS idx_conversations_seller ON conversations(seller_id, 
 CREATE INDEX IF NOT EXISTS idx_messages_conversation ON messages(conversation_id, id);
 `);
 
+// CREATE TABLE IF NOT EXISTS does not add columns to databases created by older versions.
+// Add optional fields in place and preserve existing user data.
+const listingColumns = new Set(db.prepare('PRAGMA table_info(listings)').all().map((column) => column.name));
+if (!listingColumns.has('listing_type')) db.exec("ALTER TABLE listings ADD COLUMN listing_type TEXT NOT NULL DEFAULT 'sell'");
+if (!listingColumns.has('subject')) db.exec('ALTER TABLE listings ADD COLUMN subject TEXT');
+if (!listingColumns.has('course')) db.exec('ALTER TABLE listings ADD COLUMN course TEXT');
+const userColumns = new Set(db.prepare('PRAGMA table_info(users)').all().map((column) => column.name));
+if (!userColumns.has('avatar_url')) db.exec('ALTER TABLE users ADD COLUMN avatar_url TEXT');
+
 const CATEGORIES = [
   'Electronics', 'Transport', 'Fashion', 'Home & Garden',
   'Kids', 'Sports & Hobbies', 'Books & Study', 'Services', 'Other',
@@ -108,4 +121,6 @@ const CITIES = [
   'Kaskelen',
 ];
 
-module.exports = { db, DATA_DIR, CATEGORIES, CITIES };
+const LISTING_TYPES = ['sell', 'exchange', 'free', 'wanted'];
+
+module.exports = { db, DATA_DIR, CATEGORIES, CITIES, LISTING_TYPES };
