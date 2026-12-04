@@ -7,6 +7,7 @@ import { useChat } from '../context/Chat.jsx';
 import { useOpenAuth } from '../components/AuthDialog.jsx';
 import { EmptyState } from '../components/States.jsx';
 import { MessageIcon } from '../components/MessageIcon.jsx';
+import DealReview from '../components/DealReview.jsx';
 
 function Avatar({ name }) {
   return <span className="avatar chat-avatar" aria-hidden="true">{name.trim().charAt(0).toUpperCase()}</span>;
@@ -208,6 +209,7 @@ function Conversation({ id, user }) {
         <p>{money(c.listing_price)}{c.listing_status !== 'active' && <span className="chat-item-status">{c.listing_status === 'deleted' ? 'Listing removed' : c.listing_status === 'reserved' ? 'Reserved' : 'Sold'}</span>}</p>
       </div>
     </div>
+    <DealReview key={c.id} conversation={c} onUpdated={(next) => { setConversation(next); refresh(); reload.current(); }} />
     {error && <div className="chat-notice" role="status">Messages could not update. Your draft is kept. <button type="button" className="link-btn" onClick={() => reload.current()}>Retry</button></div>}
     <div className="chat-message-list" ref={list} tabIndex={0} aria-label="Message history" onScroll={() => {
       const el = list.current;

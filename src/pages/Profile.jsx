@@ -6,6 +6,7 @@ import { useSession } from '../context/Session.jsx';
 import { useUI } from '../context/UI.jsx';
 import { useTitle } from '../lib/hooks.js';
 import { useOpenAuth } from '../components/AuthDialog.jsx';
+import { ProfileReputation } from '../components/SellerRating.jsx';
 
 async function resizePhoto(file) {
   if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) throw new Error('Choose a PNG, JPEG or WebP image.');
@@ -89,6 +90,7 @@ export default function Profile() {
           <div className="form-actions"><button className="btn btn-primary" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</button></div>
         </form>
       </section>
+      <ProfileReputation userId={user.id} />
       <section className="profile-card verification-card" aria-labelledby="verification-heading">
         <div className="verification-heading"><div><h2 id="verification-heading">University email</h2><p className="muted">Confirm your student affiliation with an official SDU address.</p></div><span className="status-pill">NOT VERIFIED</span></div>
         <form className="form verify-form" onSubmit={requestVerification}>

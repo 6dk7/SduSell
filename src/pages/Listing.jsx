@@ -12,6 +12,7 @@ import { navigate } from '../lib/router.js';
 import { useOpenAuth } from '../components/AuthDialog.jsx';
 import { MessageIcon } from '../components/MessageIcon.jsx';
 import { useChat } from '../context/Chat.jsx';
+import { SellerRating } from '../components/SellerRating.jsx';
 
 function Gallery({ l }) {
   const [i, setI] = useState(0);
@@ -59,11 +60,12 @@ function Contact({ l, isOwner, reload }) {
         <p className="muted">{l.status === 'sold' ? 'This listing is marked as sold.' : 'This is your listing. Buyers see your phone number after they ask for it.'}</p>
         <div className="owner-actions">
           <a className="btn btn-primary" href={`#/edit/${l.id}`}>Edit listing</a>
-          <button className="btn btn-quiet" type="button" onClick={async () => { if (await toggleSold(l, { toast })) reload(); }}>
+          {!l.sale_completed && <button className="btn btn-quiet" type="button" onClick={async () => { if (await toggleSold(l, { toast })) reload(); }}>
             {l.status === 'sold' ? 'Mark as available' : 'Mark as sold'}
-          </button>
+          </button>}
           <button className="btn btn-danger-quiet" type="button" onClick={async () => { if (await deleteListing(l, { toast, confirmAction })) navigate('#/me'); }}>Delete</button>
         </div>
+        {l.sale_completed ? <p className="hint">Sale confirmed in Messages. This listing cannot be reopened; the buyer can leave a review.</p> : <p className="hint">Sold to someone you met here? Confirm the buyer in Messages to enable their review.</p>}
       </div>
     );
   }
@@ -118,6 +120,7 @@ export default function Listing({ id }) {
             {l.seller.avatar_url ? <img className="avatar avatar-lg" src={l.seller.avatar_url} alt="" /> : <span className="avatar avatar-lg">{l.seller.name.trim().charAt(0).toUpperCase()}</span>}
             <div>
               <p className="seller-name">{l.seller.name}</p>
+              <SellerRating sellerId={l.seller.id} average={l.seller.average_rating} count={l.seller.review_count} />
               <p className="muted">{`On SduSell since ${memberSince(l.seller.created_at)}`}</p>
               <a href={`#/?seller=${l.seller.id}`}>{`${l.seller.active_listings} active ${l.seller.active_listings === 1 ? 'listing' : 'listings'}`}</a>
             </div>

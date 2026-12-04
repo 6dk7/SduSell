@@ -5,6 +5,7 @@ import { filtersToHash, navigate, readFilters, useRoute } from '../lib/router.js
 import { useOpenAuth } from './AuthDialog.jsx';
 import { useChat } from '../context/Chat.jsx';
 import { MessageIcon } from './MessageIcon.jsx';
+import { ThemeToggle } from './ThemeToggle.jsx';
 
 function AccountMenu() {
   const { user, logout } = useSession();
@@ -50,6 +51,7 @@ function Actions() {
   return (
     <nav className="actions" id="actions" aria-label="Account">
       <a className="discover-link" href="#/discover">Finds</a>
+      <ThemeToggle />
       {user && <a className="messages-link" href="#/messages" aria-label={`Messages${unread_count ? `, ${unread_count} unread` : ''}`}>
         <MessageIcon />
         {unread_count > 0 && <span className="unread-badge" aria-hidden="true">{unread_count > 99 ? '99+' : unread_count}</span>}

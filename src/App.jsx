@@ -11,6 +11,7 @@ import Mine from './pages/Mine.jsx';
 import Profile from './pages/Profile.jsx';
 import Sell from './pages/Sell.jsx';
 import Messages from './pages/Messages.jsx';
+import Seller from './pages/Seller.jsx';
 
 function Page() {
   const { parts } = useRoute();
@@ -25,6 +26,7 @@ function Page() {
   if (first === 'favorites') return <Favorites />;
   if (first === 'messages') return <Messages conversationId={second ? Number(second) : null} />;
   if (first === 'profile') return <Profile key={user?.id ?? 'guest'} />;
+  if (first === 'seller' && second) return <Seller key={second} id={second} />;
   return <NotFound />;
 }
 

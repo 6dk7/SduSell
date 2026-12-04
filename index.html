@@ -5,7 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SduSell - buy and sell in Kazakhstan</title>
   <meta name="description" content="SduSell is a classifieds marketplace for students and neighbours in Kazakhstan. Post a listing in a minute and chat with buyers by phone or WhatsApp.">
-  <meta name="theme-color" content="#0C1D4D">
+  <meta name="theme-color" content="#F5F7FC">
+  <script id="theme-init">
+    // Apply the saved theme before styles load, avoiding a light flash on reload.
+    (() => {
+      let saved = null;
+      try { saved = localStorage.getItem('sdusell_theme'); } catch { /* storage may be blocked */ }
+      let systemDark = false;
+      try { systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches; } catch { /* light fallback */ }
+      const theme = saved === 'light' || saved === 'dark' ? saved : systemDark ? 'dark' : 'light';
+      document.documentElement.dataset.theme = theme;
+      document.documentElement.style.colorScheme = theme;
+      document.querySelector('meta[name="theme-color"]').setAttribute('content', theme === 'dark' ? '#101827' : '#F5F7FC');
+    })();
+  </script>
   <link rel="icon" href="/assets/sdusell-mark.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

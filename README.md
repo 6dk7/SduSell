@@ -38,7 +38,7 @@ Demo login after seeding: `demo@sdusell.kz` / `password123`.
 Other commands:
 
 ```bash
-npm test                              # discovery and chat API tests, use throwaway databases
+npm test                              # discovery, chat, profile and review tests; throwaway databases
 node server/seed.js --reset           # wipe everything and reseed
 PORT=8080 npm start                   # change the port
 ```
@@ -52,10 +52,12 @@ PORT=8080 npm start                   # change the port
 - Listing page with gallery, "Show phone number", WhatsApp link, seller info and view count
 - Favorites and a "My listings" page
 - In-app buyer/seller conversations per listing, unread counts and saved message history
+- Seller-confirmed deals, buyer reviews (1–5 stars), public seller ratings and review history
 - Profile settings: edit your name, phone and city, and add or remove a profile photo
 - Student email verification preview for official SDU student addresses
 - SDU Finds (`/#/discover`): swipeable discovery cards, saved interests, persistent hidden listings and explained recommendations
 - Works on phones; keyboard focus is visible; reduced motion is respected
+- Light and dark themes with a header toggle, saved preference and system-theme default
 
 ## Project layout
 
@@ -71,13 +73,13 @@ src/
   context/         Session, UI (toast, dialog), Chat (shared inbox and unread counts)
   lib/             api.js, router.js (hash routing hook), hooks.js (useFetch), format.js, categories.js
   components/      Header/Footer, AuthDialog, FavToggle, ListingCard, Field, Artwork, States
-  pages/           Home, Discovery, Listing, Sell (new + edit), Mine, Favorites, Messages, Profile
+  pages/           Home, Discovery, Listing, Sell (new + edit), Mine, Favorites, Messages, Profile, Seller
 tests/             server tests (node --test)
 data/              created on first run: sdusell.db and uploads/ (not committed)
 dist/              build output served by the Node server (not committed)
 ```
 
-Routes: `#/`, `#/listing/3`, `#/sell`, `#/edit/3`, `#/me`, `#/favorites`, `#/discover`, `#/messages`, `#/messages/1`, `#/profile`.
+Routes: `#/`, `#/listing/3`, `#/sell`, `#/edit/3`, `#/me`, `#/favorites`, `#/discover`, `#/messages`, `#/messages/1`, `#/profile`, `#/seller/1`.
 
 ## API
 
@@ -98,6 +100,9 @@ Send `Authorization: Bearer <token>` for the routes marked with a lock. All bodi
 | GET | `/api/conversations/:id/messages` | 🔒 latest 50 ascending; `before=<id>` loads older 50, `after=<id>` loads next 100; returns `items, has_more` |
 | POST | `/api/conversations/:id/messages` | 🔒 `{ "body": "Hello!", "client_id": "unique-request-id" }`; text 1–2000 characters; retrying the same ID is idempotent |
 | POST | `/api/conversations/:id/read` | 🔒 `{ "message_id": 12 }`; advances your read position without marking newer arrivals as read |
+| POST | `/api/conversations/:id/complete` | 🔒 seller only, after messages from both participants; confirms this buyer and marks the listing sold |
+| POST | `/api/conversations/:id/review` | 🔒 confirmed buyer only; `{ "rating": 5, "body": "Item was as described." }`; one review per completed sale |
+| GET | `/api/users/:id/reviews` | public seller details, average/count, star distribution and 10 reviews per page (`page=1`) |
 | PUT | `/api/auth/me` | 🔒 `name, phone, city, avatar?` (avatar is an image data URL or empty string to remove it) |
 | GET | `/api/listings` | query: `q, category, city, min, max, condition, sort, page, limit, seller` |
 | GET | `/api/listings?mine=1` | 🔒 your listings, including sold |
@@ -105,7 +110,7 @@ Send `Authorization: Bearer <token>` for the routes marked with a lock. All bodi
 | GET | `/api/listings/:id` | includes `images` and `seller` |
 | POST | `/api/listings` | 🔒 `title, description, price, category, city, condition, negotiable, images[]` |
 | PUT | `/api/listings/:id` | 🔒 owner only |
-| PATCH | `/api/listings/:id/status` | 🔒 owner only, `{ "status": "sold" \| "active" }` |
+| PATCH | `/api/listings/:id/status` | 🔒 owner only, `{ "status": "sold" \| "active" \| "reserved" }`; a confirmed completed sale cannot be reopened |
 | DELETE | `/api/listings/:id` | 🔒 owner only |
 | POST / DELETE | `/api/listings/:id/favorite` | 🔒 |
 
@@ -158,3 +163,17 @@ The open conversation checks for new messages every three seconds; the shared in
 Messages and independent read positions persist in SQLite. A conversation is marked as read while visible and scrolled to the latest messages. Existing conversations remain available after an item is sold or deleted; a deleted listing keeps its title, price and cover snapshot in the conversation. The new tables are created automatically on startup, preserving existing accounts and listings.
 
 For a demo, use two accounts in separate browser profiles (or normal/private windows): start a conversation as the buyer, reply as the seller, and check the unread badge before opening the conversation. API tests use temporary databases and cover participant isolation, validation, retries, read positions, history pagination and sold/deleted listings.
+
+## Seller reviews
+
+After handing over an item, the seller opens the buyer's conversation and chooses **Confirm sale to this buyer**. Both participants must have sent a message. This records the selected buyer and marks the listing sold in one transaction. Merely marking a listing sold does not enable reviews. A confirmed listing cannot be reopened or assigned to a second buyer.
+
+Only that buyer can choose **Leave a review**: a whole-number rating from 1 to 5 and 10–1000 Unicode characters of text. Reviews are public and cannot be edited. Repeating an identical submission returns the original review; different content for an already reviewed sale returns 409. The server checks permissions independently of the buttons, with SQLite foreign keys and unique constraints protecting the relationships.
+
+Open a seller's rating from any of their listings, from the completed conversation, or from **Your seller reputation** in your own profile. `#/seller/1` shows their average rating, total, star distribution and review history, ten reviews per page. Without reviews the rating is absent rather than zero. Deleting the listing preserves the completed deal, its title snapshot and the review.
+
+These are seller-confirmed deals: SduSell does not process payments or independently verify handovers. Collusion and multiple accounts remain possible; review moderation and abuse reports are future work. See [REVIEWS_DEFENSE.md](REVIEWS_DEFENSE.md) for the Russian explanation, isolated demo commands and questions for the project defense.
+
+## Light and dark themes
+
+Use the moon/sun button in the header to switch themes, with or without signing in. The choice is stored in this browser and survives reloads; other open SduSell tabs follow the change. On a first visit, the theme follows the device preference until a theme is selected manually. If browser storage is blocked, the toggle still works for the current visit. The initial theme is applied before styles load, and native form controls follow the selected color scheme. Photos and product illustrations retain their original colors.

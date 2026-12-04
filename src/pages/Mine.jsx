@@ -48,9 +48,10 @@ export default function Mine() {
               </div>
               <div className="row-actions">
                 <a className="btn btn-quiet" href={`#/edit/${l.id}`}>Edit</a>
-                <button className="btn btn-quiet" type="button" onClick={async () => { if (await toggleSold(l, { toast })) reload(); }}>
+                {!l.sale_completed && <button className="btn btn-quiet" type="button" onClick={async () => { if (await toggleSold(l, { toast })) reload(); }}>
                   {l.status === 'sold' ? 'Mark as available' : 'Mark as sold'}
-                </button>
+                </button>}
+                {l.sale_completed && <span className="hint">Completed deal</span>}
                 <button className="btn btn-danger-quiet" type="button" onClick={async () => { if (await deleteListing(l, { toast, confirmAction })) reload(); }}>Delete</button>
               </div>
             </li>

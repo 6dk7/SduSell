@@ -91,6 +91,27 @@ CREATE TABLE IF NOT EXISTS messages (
   UNIQUE (conversation_id, sender_id, client_id)
 );
 
+-- A sale records the buyer selected by the seller, independently of the listing status.
+-- Snapshots and SET NULL preserve reputation after a listing is removed.
+CREATE TABLE IF NOT EXISTS completed_sales (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  conversation_id INTEGER NOT NULL UNIQUE REFERENCES conversations(id) ON DELETE CASCADE,
+  listing_id      INTEGER UNIQUE REFERENCES listings(id) ON DELETE SET NULL,
+  buyer_id        INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  seller_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  listing_title   TEXT NOT NULL,
+  completed_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
+  CHECK (buyer_id != seller_id)
+);
+
+CREATE TABLE IF NOT EXISTS reviews (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  sale_id    INTEGER NOT NULL UNIQUE REFERENCES completed_sales(id) ON DELETE CASCADE,
+  rating     INTEGER NOT NULL CHECK (typeof(rating) = 'integer' AND rating BETWEEN 1 AND 5),
+  body       TEXT NOT NULL CHECK (length(body) BETWEEN 10 AND 1000),
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now'))
+);
+
 CREATE INDEX IF NOT EXISTS idx_listings_category ON listings(category);
 CREATE INDEX IF NOT EXISTS idx_listings_city     ON listings(city);
 CREATE INDEX IF NOT EXISTS idx_listings_user     ON listings(user_id);
@@ -98,6 +119,7 @@ CREATE INDEX IF NOT EXISTS idx_images_listing    ON images(listing_id);
 CREATE INDEX IF NOT EXISTS idx_conversations_buyer ON conversations(buyer_id, updated_at);
 CREATE INDEX IF NOT EXISTS idx_conversations_seller ON conversations(seller_id, updated_at);
 CREATE INDEX IF NOT EXISTS idx_messages_conversation ON messages(conversation_id, id);
+CREATE INDEX IF NOT EXISTS idx_completed_sales_seller ON completed_sales(seller_id, id);
 `);
 
 // CREATE TABLE IF NOT EXISTS does not add columns to databases created by older versions.

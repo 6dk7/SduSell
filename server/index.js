@@ -150,11 +150,12 @@ const LISTING_SELECT = `
          l.status, l.views, l.created_at, l.user_id,
          u.name AS seller_name,
          (SELECT url FROM images WHERE listing_id = l.id ORDER BY position LIMIT 1) AS cover,
-         EXISTS(SELECT 1 FROM favorites f WHERE f.listing_id = l.id AND f.user_id = ?) AS favorited
+         EXISTS(SELECT 1 FROM favorites f WHERE f.listing_id = l.id AND f.user_id = ?) AS favorited,
+         EXISTS(SELECT 1 FROM completed_sales sale WHERE sale.listing_id = l.id) AS sale_completed
   FROM listings l JOIN users u ON u.id = l.user_id`;
 
 function shape(row) {
-  return { ...row, negotiable: !!row.negotiable, favorited: !!row.favorited };
+  return { ...row, negotiable: !!row.negotiable, favorited: !!row.favorited, sale_completed: !!row.sale_completed };
 }
 
 function listListings(url, viewer) {
@@ -228,7 +229,8 @@ function getListing(id, viewer) {
   const images = db.prepare('SELECT url FROM images WHERE listing_id = ? ORDER BY position').all(id).map((i) => i.url);
   const seller = db.prepare('SELECT id, name, phone, avatar_url, city, created_at FROM users WHERE id = ?').get(row.user_id);
   const activeCount = db.prepare("SELECT COUNT(*) AS n FROM listings WHERE user_id = ? AND status = 'active'").get(row.user_id).n;
-  return { ...shape(row), images, seller: { ...seller, phone: row.status === 'reserved' && !isOwner ? '' : seller.phone, active_listings: activeCount } };
+  const rating = sellerRating(row.user_id);
+  return { ...shape(row), images, seller: { ...seller, phone: row.status === 'reserved' && !isOwner ? '' : seller.phone, active_listings: activeCount, average_rating: rating.average_rating, review_count: rating.count } };
 }
 
 function discoveryListings(url, viewer) {
@@ -315,7 +317,7 @@ function participantConversation(id, user) {
 
 function conversationRows(userId, id) {
   const rows = db.prepare(`
-    SELECT c.id, c.listing_id,
+    SELECT c.id, c.listing_id, c.buyer_id, c.seller_id, l.id AS existing_listing_id,
       COALESCE(l.title, c.listing_title) AS listing_title,
       COALESCE(l.price, c.listing_price) AS listing_price,
       COALESCE((SELECT url FROM images WHERE listing_id = l.id ORDER BY position LIMIT 1), c.listing_cover) AS listing_cover,
@@ -325,16 +327,32 @@ function conversationRows(userId, id) {
         WHERE unread.conversation_id = c.id AND unread.sender_id != ?
           AND unread.id > CASE WHEN c.buyer_id = ? THEN c.buyer_read_id ELSE c.seller_read_id END) AS unread_count,
       m.id AS message_id, m.body AS message_body, m.sender_id AS message_sender_id, m.created_at AS message_created_at,
+      sale.id AS sale_id, sale.completed_at,
+      review.id AS review_id, review.rating, review.body AS review_body, review.created_at AS review_created_at,
+      EXISTS (SELECT 1 FROM completed_sales other_sale WHERE other_sale.listing_id = c.listing_id AND other_sale.conversation_id != c.id) AS completed_elsewhere,
+      (EXISTS (SELECT 1 FROM messages buyer_message WHERE buyer_message.conversation_id = c.id AND buyer_message.sender_id = c.buyer_id)
+        AND EXISTS (SELECT 1 FROM messages seller_message WHERE seller_message.conversation_id = c.id AND seller_message.sender_id = c.seller_id)) AS exchanged_messages,
       c.updated_at
     FROM conversations c
     LEFT JOIN listings l ON l.id = c.listing_id
     JOIN users other ON other.id = CASE WHEN c.buyer_id = ? THEN c.seller_id ELSE c.buyer_id END
     LEFT JOIN messages m ON m.id = (SELECT MAX(last.id) FROM messages last WHERE last.conversation_id = c.id)
+    LEFT JOIN completed_sales sale ON sale.conversation_id = c.id
+    LEFT JOIN reviews review ON review.sale_id = sale.id
     WHERE (c.buyer_id = ? OR c.seller_id = ?) ${id === undefined ? '' : 'AND c.id = ?'}
     ORDER BY c.updated_at DESC, m.id DESC, c.id DESC`).all(userId, userId, userId, userId, userId, ...(id === undefined ? [] : [id]));
   return rows.map((row) => ({
     id: row.id, listing_id: row.listing_id, listing_title: row.listing_title,
     listing_price: row.listing_price, listing_cover: row.listing_cover, listing_status: row.listing_status,
+    role: row.buyer_id === userId ? 'buyer' : 'seller', seller_id: row.seller_id,
+    sale: row.sale_id === null ? null : {
+      id: row.sale_id, completed_at: row.completed_at,
+      review: row.review_id === null ? null : { id: row.review_id, rating: row.rating, body: row.review_body, created_at: row.review_created_at },
+    },
+    can_complete_sale: row.seller_id === userId && row.sale_id === null && row.existing_listing_id !== null && !row.completed_elsewhere && !!row.exchanged_messages,
+    can_review: row.buyer_id === userId && row.sale_id !== null && row.review_id === null,
+    sale_unavailable_reason: row.sale_id !== null ? null : row.existing_listing_id === null ? 'listing_removed'
+      : row.completed_elsewhere ? 'completed_elsewhere' : !row.exchanged_messages ? 'messages_required' : null,
     other_user: { id: row.other_id, name: row.other_name }, unread_count: row.unread_count,
     last_message: row.message_id === null ? null : {
       id: row.message_id, body: row.message_body, sender_id: row.message_sender_id, created_at: row.message_created_at,
@@ -343,6 +361,33 @@ function conversationRows(userId, id) {
 }
 
 const MESSAGE_COLUMNS = 'id, conversation_id, sender_id, body, client_id, created_at';
+
+// ---------- seller reputation ----------
+function sellerRating(sellerId) {
+  return db.prepare(`SELECT COUNT(*) AS count, ROUND(AVG(r.rating), 1) AS average_rating
+    FROM reviews r JOIN completed_sales sale ON sale.id = r.sale_id WHERE sale.seller_id = ?`).get(sellerId);
+}
+
+function sellerReviews(id, url) {
+  const sellerId = positiveId(id, 'Seller not found');
+  const seller = db.prepare('SELECT id, name, avatar_url, city, created_at FROM users WHERE id = ?').get(sellerId);
+  if (!seller) throw new HttpError(404, 'Seller not found');
+  const page = url.searchParams.has('page') ? positiveId(url.searchParams.get('page'), 'Invalid review page', 400) : 1;
+  if (page > Math.floor(Number.MAX_SAFE_INTEGER / 10)) throw new HttpError(400, 'Invalid review page');
+  const summary = { ...sellerRating(sellerId), rating_counts: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } };
+  const counts = db.prepare(`SELECT r.rating, COUNT(*) AS count FROM reviews r
+    JOIN completed_sales sale ON sale.id = r.sale_id WHERE sale.seller_id = ? GROUP BY r.rating`).all(sellerId);
+  for (const row of counts) summary.rating_counts[row.rating] = row.count;
+  const rows = db.prepare(`SELECT r.id, r.rating, r.body, r.created_at, sale.listing_title,
+      reviewer.id AS reviewer_id, reviewer.name AS reviewer_name, reviewer.avatar_url AS reviewer_avatar
+    FROM reviews r JOIN completed_sales sale ON sale.id = r.sale_id
+    JOIN users reviewer ON reviewer.id = sale.buyer_id WHERE sale.seller_id = ?
+    ORDER BY r.created_at DESC, r.id DESC LIMIT 10 OFFSET ?`).all(sellerId, (page - 1) * 10);
+  return { seller, summary, items: rows.map((row) => ({
+    id: row.id, rating: row.rating, body: row.body, created_at: row.created_at, listing_title: row.listing_title,
+    reviewer: { id: row.reviewer_id, name: row.reviewer_name, avatar_url: row.reviewer_avatar },
+  })), page, has_more: summary.count > page * 10 };
+}
 
 // ---------- routes ----------
 const routes = [];
@@ -353,6 +398,8 @@ const route = (method, pattern, handler) => {
 };
 
 route('GET', '/api/meta', () => ({ categories: CATEGORIES, cities: CITIES }));
+
+route('GET', '/api/users/:id/reviews', (_req, p, url) => sellerReviews(p.id, url));
 
 route('POST', '/api/auth/register', async (req) => {
   rateLimit(req);
@@ -433,6 +480,73 @@ route('GET', '/api/conversations/:id', (req, p) => {
   const user = requireUser(req);
   const conversation = participantConversation(p.id, user);
   return { conversation: conversationRows(user.id, conversation.id)[0] };
+});
+
+route('POST', '/api/conversations/:id/complete', (req, p) => {
+  const user = requireUser(req);
+  const conversation = participantConversation(p.id, user);
+  if (conversation.seller_id !== user.id) throw new HttpError(403, 'Only the seller can confirm this sale');
+  let created = false;
+  // All eligibility reads and both writes share one lock, so two buyers cannot win one sale.
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const existing = db.prepare('SELECT id FROM completed_sales WHERE conversation_id = ?').get(conversation.id);
+    if (!existing) {
+      const listing = db.prepare('SELECT id, user_id, title FROM listings WHERE id = ?').get(conversation.listing_id);
+      if (!listing || listing.user_id !== user.id) throw new HttpError(409, 'The listing is no longer available for sale confirmation');
+      if (db.prepare('SELECT 1 FROM completed_sales WHERE listing_id = ?').get(listing.id)) {
+        throw new HttpError(409, 'This listing already has a completed sale with another buyer');
+      }
+      const exchanged = db.prepare(`SELECT
+        EXISTS (SELECT 1 FROM messages WHERE conversation_id = ? AND sender_id = ?) AS buyer,
+        EXISTS (SELECT 1 FROM messages WHERE conversation_id = ? AND sender_id = ?) AS seller`)
+        .get(conversation.id, conversation.buyer_id, conversation.id, conversation.seller_id);
+      if (!exchanged.buyer || !exchanged.seller) throw new HttpError(409, 'Both participants must exchange messages before confirming a sale');
+      db.prepare(`INSERT INTO completed_sales (conversation_id, listing_id, buyer_id, seller_id, listing_title)
+        VALUES (?, ?, ?, ?, ?)`).run(conversation.id, listing.id, conversation.buyer_id, conversation.seller_id, listing.title);
+      db.prepare("UPDATE listings SET status = 'sold' WHERE id = ?").run(listing.id);
+      db.prepare("UPDATE conversations SET updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = ?").run(conversation.id);
+      created = true;
+    }
+    db.exec('COMMIT');
+  } catch (err) { db.exec('ROLLBACK'); throw err; }
+  const body = { conversation: conversationRows(user.id, conversation.id)[0] };
+  return created ? { status: 201, body } : body;
+});
+
+route('POST', '/api/conversations/:id/review', async (req, p) => {
+  const user = requireUser(req);
+  const conversation = participantConversation(p.id, user);
+  if (conversation.buyer_id !== user.id) throw new HttpError(403, 'Only the buyer can review the seller');
+  const b = await readJson(req);
+  if (!b || typeof b !== 'object' || Array.isArray(b) || !Number.isInteger(b.rating) || b.rating < 1 || b.rating > 5
+      || typeof b.body !== 'string') throw new HttpError(400, 'Choose a whole-number rating from 1 to 5 and write a review');
+  const body = b.body.trim();
+  // Count Unicode characters as SQLite length() does (an emoji can use two UTF-16 units).
+  const length = Array.from(body).length;
+  if (length < 10 || length > 1000 || body.includes('\0')) {
+    throw new HttpError(400, 'Review must be between 10 and 1000 characters and contain no null characters');
+  }
+  let created = false;
+  let review;
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const sale = db.prepare('SELECT id FROM completed_sales WHERE conversation_id = ? AND buyer_id = ? AND seller_id = ?')
+      .get(conversation.id, user.id, conversation.seller_id);
+    if (!sale) throw new HttpError(409, 'The seller must confirm this sale before you can leave a review');
+    const existing = db.prepare('SELECT id, rating, body, created_at FROM reviews WHERE sale_id = ?').get(sale.id);
+    if (existing) {
+      if (existing.rating !== b.rating || existing.body !== body) throw new HttpError(409, 'You have already reviewed this sale');
+      review = existing;
+    } else {
+      const result = db.prepare('INSERT INTO reviews (sale_id, rating, body) VALUES (?, ?, ?)').run(sale.id, b.rating, body);
+      review = db.prepare('SELECT id, rating, body, created_at FROM reviews WHERE id = ?').get(Number(result.lastInsertRowid));
+      created = true;
+    }
+    db.exec('COMMIT');
+  } catch (err) { db.exec('ROLLBACK'); throw err; }
+  const result = { review, conversation: conversationRows(user.id, conversation.id)[0] };
+  return created ? { status: 201, body: result } : result;
 });
 
 route('GET', '/api/conversations/:id/messages', (req, p, url) => {
@@ -567,6 +681,9 @@ route('PATCH', '/api/listings/:id/status', async (req, p) => {
   ownedListing(id, user);
   const b = await readJson(req);
   if (!['active', 'reserved', 'sold'].includes(b.status)) throw new HttpError(400, 'Status must be active, reserved or sold');
+  if (b.status !== 'sold' && db.prepare('SELECT 1 FROM completed_sales WHERE listing_id = ?').get(id)) {
+    throw new HttpError(409, 'This listing has a confirmed sale and cannot be reopened. Create a new listing to sell another item.');
+  }
   db.prepare('UPDATE listings SET status = ? WHERE id = ?').run(b.status, id);
   return getListing(id, user);
 });

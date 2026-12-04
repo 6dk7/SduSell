@@ -4,14 +4,17 @@ import App from './App.jsx';
 import { SessionProvider } from './context/Session.jsx';
 import { UIProvider } from './context/UI.jsx';
 import { ChatProvider } from './context/Chat.jsx';
+import { ThemeProvider } from './context/Theme.jsx';
 import './styles.css';
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <SessionProvider>
-      <UIProvider>
-        <ChatProvider><App /></ChatProvider>
-      </UIProvider>
-    </SessionProvider>
+    <ThemeProvider>
+      <SessionProvider>
+        <UIProvider>
+          <ChatProvider><App /></ChatProvider>
+        </UIProvider>
+      </SessionProvider>
+    </ThemeProvider>
   </StrictMode>,
 );
