@@ -14,6 +14,7 @@ import Messages from './pages/Messages.jsx';
 
 function Page() {
   const { parts } = useRoute();
+  const { user } = useSession();
   const [first, second] = parts;
   if (!parts.length) return <Home />;
   if (first === 'discover') return <Discovery />;
@@ -23,7 +24,7 @@ function Page() {
   if (first === 'me') return <Mine />;
   if (first === 'favorites') return <Favorites />;
   if (first === 'messages') return <Messages conversationId={second ? Number(second) : null} />;
-  if (first === 'profile') return <Profile />;
+  if (first === 'profile') return <Profile key={user?.id ?? 'guest'} />;
   return <NotFound />;
 }
 
