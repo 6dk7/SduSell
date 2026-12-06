@@ -12,9 +12,9 @@ export function setAuth(nextToken, onExpired) {
   if (onExpired) onUnauthorized = onExpired;
 }
 
-export async function api(path, { method = 'GET', body } = {}) {
+export async function api(path, { method = 'GET', body, headers: extraHeaders } = {}) {
   const requestToken = token;
-  const headers = {};
+  const headers = { ...(extraHeaders || {}) };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (requestToken) headers.Authorization = `Bearer ${requestToken}`;
   let res;

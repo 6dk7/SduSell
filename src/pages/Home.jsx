@@ -16,7 +16,8 @@ function Hero() {
         <h1 id="hero-heading">Your campus.<br /><em>Your next find.</em></h1>
         <p className="hero-description">From your first textbook to your next upgrade. Buy, sell and find something good around SDU.</p>
         <div className="hero-actions">
-          <a className="btn btn-primary" href="#/discover">Explore finds<span aria-hidden="true">↗</span></a>
+          <a className="btn btn-primary" href="#/finder">Ask AI Finder<span aria-hidden="true">✦</span></a>
+          <a className="btn btn-quiet" href="#/discover">Explore finds<span aria-hidden="true">↗</span></a>
           <a className="btn btn-quiet" href="#/sell">Sell something</a>
         </div>
         <p className="hero-note">SDU spirit. Student-to-student.</p>

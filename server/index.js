@@ -6,6 +6,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { db, DATA_DIR, CATEGORIES, CITIES, LISTING_TYPES } = require('./db');
 const auth = require('./auth');
+const aiAgent = require('./aiAgent');
 
 const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC_DIR = path.join(__dirname, '..', 'dist');
@@ -399,6 +400,29 @@ const route = (method, pattern, handler) => {
 
 route('GET', '/api/meta', () => ({ categories: CATEGORIES, cities: CITIES }));
 
+route('GET', '/api/agent/status', () => ({
+  serverKeyConfigured: Boolean(aiAgent.getServerApiKey()),
+  defaultModel: aiAgent.DEFAULT_MODEL,
+  availableModels: aiAgent.AVAILABLE_MODELS,
+}));
+
+route('POST', '/api/agent/find', async (req) => {
+  rateLimit(req, 20, 60_000);
+  const b = await readJson(req);
+  if (!b || typeof b !== 'object' || Array.isArray(b)) {
+    throw new HttpError(400, 'Please send a JSON request body');
+  }
+  const viewer = auth.getUserFromToken(bearer(req));
+  const apiKey = aiAgent.resolveApiKey(req.headers['x-gemini-api-key'], b.apiKey);
+  return aiAgent.runProductFinder({
+    message: b.message,
+    history: b.history,
+    model: b.model,
+    apiKey,
+    viewerId: viewer ? viewer.id : 0,
+  });
+});
+
 route('GET', '/api/users/:id/reviews', (_req, p, url) => sellerReviews(p.id, url));
 
 route('POST', '/api/auth/register', async (req) => {
@@ -762,7 +786,7 @@ const server = http.createServer(async (req, res) => {
     }
     return serveFile(res, PUBLIC_DIR, pathname === '/' ? 'index.html' : pathname.slice(1), { spaFallback: !path.extname(pathname) });
   } catch (e) {
-    if (e instanceof HttpError) return send(res, e.status, { error: e.message });
+    if (e instanceof HttpError || e instanceof aiAgent.AgentError) return send(res, e.status, { error: e.message });
     console.error(e);
     return send(res, 500, { error: 'Something went wrong on our side' });
   }

@@ -5,6 +5,7 @@ import { useSession } from './context/Session.jsx';
 import { useRoute } from './lib/router.js';
 import Discovery from './pages/Discovery.jsx';
 import Favorites from './pages/Favorites.jsx';
+import Finder from './pages/Finder.jsx';
 import Home from './pages/Home.jsx';
 import Listing from './pages/Listing.jsx';
 import Mine from './pages/Mine.jsx';
@@ -19,6 +20,7 @@ function Page() {
   const [first, second] = parts;
   if (!parts.length) return <Home />;
   if (first === 'discover') return <Discovery />;
+  if (first === 'finder') return <Finder />;
   if (first === 'listing' && second) return <Listing key={second} id={Number(second)} />;
   if (first === 'sell') return <Sell />;
   if (first === 'edit' && second) return <Sell key={second} editId={Number(second)} />;
