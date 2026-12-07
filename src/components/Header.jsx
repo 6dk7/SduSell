@@ -34,6 +34,7 @@ function AccountMenu() {
       </summary>
       <div className="menu-panel" onClick={(e) => { if (e.target.closest('a, button')) close(); }}>
         <p className="menu-name">{user.name}</p>
+        <a href="#/finder">AI Finder</a>
         <a href="#/profile">Profile &amp; verification</a>
         <a href="#/me">My listings</a>
         <a href="#/favorites">Favorites</a>
@@ -50,6 +51,7 @@ function Actions() {
   const openAuth = useOpenAuth();
   return (
     <nav className="actions" id="actions" aria-label="Account">
+      <a className="discover-link finder-nav-link" href="#/finder">AI Finder</a>
       <a className="discover-link" href="#/discover">Finds</a>
       <ThemeToggle />
       {user && <a className="messages-link" href="#/messages" aria-label={`Messages${unread_count ? `, ${unread_count} unread` : ''}`}>
