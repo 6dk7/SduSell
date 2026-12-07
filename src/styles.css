@@ -1071,3 +1071,7 @@ html[data-theme='dark'] .filters .field select {
   .finder-compose-row textarea { font-size: 16px; }
   .finder-user-bubble { max-width: 92%; }
 }
+
+/* ---------- language switcher ---------- */
+.locale-switch select { min-height: 36px; padding: 0 7px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: var(--ink); font: inherit; font-size: 12px; font-weight: 700; }
+@media (max-width: 640px) { .locale-switch select { min-height: 34px; padding-inline: 5px; } }

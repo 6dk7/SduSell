@@ -1,10 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocale } from '../i18n/index.jsx';
 
 const UIContext = createContext(null);
 export const useUI = () => useContext(UIContext);
 
 // Toast + one shared modal <dialog>.
 export function UIProvider({ children }) {
+  const { t } = useLocale();
   const [toastMsg, setToastMsg] = useState('');
   const [toastShow, setToastShow] = useState(false);
   const toastTimer = useRef();
@@ -26,16 +28,16 @@ export function UIProvider({ children }) {
     let result = false;
     openDialog(
       <div className="dialog-body">
-        <h2 className="dialog-title">{title}</h2>
-        <p>{text}</p>
+        <h2 className="dialog-title">{t(title)}</h2>
+        <p>{t(text)}</p>
         <div className="dialog-actions">
-          <button className="btn btn-quiet" type="button" onClick={() => dialogEl.current?.close()}>Cancel</button>
-          <button className="btn btn-danger" type="button" onClick={() => { result = true; dialogEl.current?.close(); }}>{confirmLabel}</button>
+          <button className="btn btn-quiet" type="button" onClick={() => dialogEl.current?.close()}>{t('Cancel')}</button>
+          <button className="btn btn-danger" type="button" onClick={() => { result = true; dialogEl.current?.close(); }}>{t(confirmLabel)}</button>
         </div>
       </div>,
       () => resolve(result),
     );
-  }), [openDialog]);
+  }), [openDialog, t]);
 
   useEffect(() => {
     const el = dialogEl.current;
@@ -57,7 +59,7 @@ export function UIProvider({ children }) {
         onClick={(e) => { if (e.target === dialogEl.current) dialogEl.current.close(); }}>
         {dialog?.content}
       </dialog>
-      <div id="toast" role="status" aria-live="polite" className={toastShow ? 'show' : ''}>{toastMsg}</div>
+      <div id="toast" role="status" aria-live="polite" className={toastShow ? 'show' : ''}>{t(toastMsg)}</div>
     </UIContext.Provider>
   );
 }

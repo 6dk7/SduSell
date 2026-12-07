@@ -5,7 +5,7 @@ import { useOpenAuth } from '../components/AuthDialog.jsx';
 import { EmptyState } from '../components/States.jsx';
 import { useSession } from '../context/Session.jsx';
 import { useUI } from '../context/UI.jsx';
-import { money } from '../lib/format.js';
+import { useLocale } from '../i18n/index.jsx';
 import { useTitle } from '../lib/hooks.js';
 
 const MAX_FINDS = 100;
@@ -15,6 +15,7 @@ export default function Discovery() {
   useTitle('SDU Finds - SduSell');
   const { user } = useSession();
   const { toast } = useUI();
+  const { t, money, findsExplored } = useLocale();
   const openAuth = useOpenAuth();
 
   const seen = useRef(new Set());   // ids already shown in this collection
@@ -43,13 +44,13 @@ export default function Discovery() {
       endedRef.current = true;
       setEnded(true);
       setCurrent(null);
-      setStatus('End of this collection.');
+      setStatus(t('End of this collection.'));
       return;
     }
     seen.current.add(l.id);
     setCount(seen.current.size);
     setCurrent(l);
-    setStatus(`${l.title}. ${money(l.price)}. ${l.reason}`);
+    setStatus(`${l.title}. ${money(l.price)}. ${t(l.reason)}`);
   };
 
   const setBusyBoth = (v) => { busyRef.current = v; setBusy(v); };
@@ -143,46 +144,46 @@ export default function Discovery() {
   };
 
   let counter = '';
-  if (ended) counter = `${count} finds explored`;
-  else if (current) counter = `Find ${count} · made for your curiosity`;
+  if (ended) counter = findsExplored(count);
+  else if (current) counter = `${t('Find')} ${count} · ${t('made for your curiosity')}`;
 
   return (
     <div className="page discovery-page">
       <div className="discovery-heading">
         <div>
-          <span className="eyebrow">Your daily discovery</span>
-          <h1 className="page-title">SDU Finds</h1>
-          <p className="muted">One good find at a time.</p>
+          <span className="eyebrow">{t('Your daily discovery')}</span>
+          <h1 className="page-title">{t('SDU Finds')}</h1>
+          <p className="muted">{t('One good find at a time.')}</p>
         </div>
-        <a className="btn btn-quiet" href="#/">Browse all ↗</a>
+        <a className="btn btn-quiet" href="#/">{t('Browse all')} ↗</a>
       </div>
       <div className="discovery-layout">
         <section className="discovery-stage" tabIndex={0} ref={stageRef} aria-busy={String(busy)}
-          aria-label="Finds. Swipe up or press Arrow Down for the next item."
+          aria-label={t('Finds. Swipe up or press Arrow Down for the next item.')}
           onKeyDown={onKeyDown} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
           {current && <FindCard l={current} busy={busy} onReact={onReact} />}
           {ended && (
             <EmptyState title="You’re all caught up." text="Great finds deserve a pause. Come back for new listings, or browse the full marketplace.">
-              <a className="btn btn-sun" href="#/">Browse marketplace</a>
+              <a className="btn btn-sun" href="#/">{t('Browse marketplace')}</a>
             </EmptyState>
           )}
           {failure && (
             <EmptyState title={failure.saved ? 'Your preference is saved.' : 'Let’s reconnect.'} text="We couldn’t load the next find. Retry when your connection is back.">
-              <button className="btn btn-primary" type="button" disabled={busy} onClick={() => advance()}>Retry next find</button>
+              <button className="btn btn-primary" type="button" disabled={busy} onClick={() => advance()}>{t('Retry next find')}</button>
             </EmptyState>
           )}
         </section>
         <aside className="discovery-guide">
           <span className="discovery-spark" aria-hidden="true">✦</span>
-          <h2>A little more you.</h2>
-          <p>Save what you love. Your next finds follow your interests, with something different mixed in.</p>
-          <ul><li>♡ Keep the good ones</li><li>× Skip what’s not your thing</li><li>↓ Scroll for the next find</li></ul>
-          <p className="muted">{user ? 'Your saves and hidden finds are kept with your account.' : 'Explore freely. Log in to save finds and keep your preferences.'}</p>
+          <h2>{t('A little more you.')}</h2>
+          <p>{t('Save what you love. Your next finds follow your interests, with something different mixed in.')}</p>
+          <ul><li>♡ {t('Keep the good ones')}</li><li>× {t('Skip what’s not your thing')}</li><li>↓ {t('Scroll for the next find')}</li></ul>
+          <p className="muted">{t(user ? 'Your saves and hidden finds are kept with your account.' : 'Explore freely. Log in to save finds and keep your preferences.')}</p>
         </aside>
       </div>
       <div className="discovery-controls">
         <span className="muted">{counter}</span>
-        <button className="btn btn-quiet" type="button" ref={nextRef} hidden={ended} disabled={busy} onClick={() => advance()}>Next find ↓</button>
+        <button className="btn btn-quiet" type="button" ref={nextRef} hidden={ended} disabled={busy} onClick={() => advance()}>{t('Next find')} ↓</button>
       </div>
       <p className="discovery-status visually-hidden" role="status" aria-live="polite">{status}</p>
     </div>
@@ -190,21 +191,22 @@ export default function Discovery() {
 }
 
 function FindCard({ l, busy, onReact }) {
+  const { t, money } = useLocale();
   return (
     <article className="discovery-card">
-      <a className="discovery-media" href={`#/listing/${l.id}`} aria-label={`View ${l.title}`}>
+      <a className="discovery-media" href={`#/listing/${l.id}`} aria-label={t(`View ${l.title}`)}>
         {l.cover ? <img src={l.cover} alt={l.title} /> : <Placeholder category={l.category} />}
-        <span className="discovery-category">{l.category}</span>
+        <span className="discovery-category">{t(l.category)}</span>
       </a>
       <div className="discovery-body">
-        <p className="discovery-reason">{`✦ ${l.reason}`}</p>
+        <p className="discovery-reason">{`✦ ${t(l.reason)}`}</p>
         <div className="discovery-title-row"><h2>{l.title}</h2><p className="price price-lg">{money(l.price)}</p></div>
-        <p className="muted">{`${l.city} · ${l.condition === 'new' ? 'New' : 'Used'} · ${l.seller_name}`}</p>
-        <p className="discovery-description">{l.description || 'Take a closer look and contact the seller.'}</p>
+        <p className="muted">{`${t(l.city)} · ${t(l.condition === 'new' ? 'New' : 'Used')} · ${l.seller_name}`}</p>
+        <p className="discovery-description">{l.description || t('Take a closer look and contact the seller.')}</p>
         <div className="discovery-card-actions">
-          <button className="btn discovery-save" type="button" disabled={busy} onClick={() => onReact('like')}>♡ Save find</button>
-          <button className="btn btn-quiet" type="button" disabled={busy} onClick={() => onReact('pass')}>× Not for me</button>
-          <a className="discovery-details" href={`#/listing/${l.id}`}>View details ↗</a>
+          <button className="btn discovery-save" type="button" disabled={busy} onClick={() => onReact('like')}>♡ {t('Save find')}</button>
+          <button className="btn btn-quiet" type="button" disabled={busy} onClick={() => onReact('pass')}>× {t('Not for me')}</button>
+          <a className="discovery-details" href={`#/listing/${l.id}`}>{t('View details')} ↗</a>
         </div>
       </div>
     </article>

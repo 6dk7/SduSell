@@ -1,7 +1,7 @@
 {
   "name": "sdusell",
-  "version": "2.0.0",
-  "description": "SduSell - a classifieds marketplace (OLX / Facebook Marketplace style) for Kazakhstan. React frontend, Node + SQLite backend.",
+  "version": "2.1.0",
+  "description": "SduSell - a classifieds marketplace (OLX / Facebook Marketplace style) for Kazakhstan. React frontend (English, Russian, Kazakh), Node + SQLite backend.",
   "main": "server/index.js",
   "scripts": {
     "dev": "vite",

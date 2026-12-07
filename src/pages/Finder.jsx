@@ -8,7 +8,7 @@ import { SellerRating } from '../components/SellerRating.jsx';
 import { useChat } from '../context/Chat.jsx';
 import { useSession } from '../context/Session.jsx';
 import { useUI } from '../context/UI.jsx';
-import { money, timeAgo } from '../lib/format.js';
+import { useLocale } from '../i18n/index.jsx';
 import { useFetch, useTitle } from '../lib/hooks.js';
 import { navigate, useRoute } from '../lib/router.js';
 
@@ -42,6 +42,7 @@ function RecommendationCard({ item }) {
   const { user } = useSession();
   const { toast } = useUI();
   const { refresh } = useChat();
+  const { t, money, timeAgo } = useLocale();
   const openAuth = useOpenAuth();
   const [startingChat, setStartingChat] = useState(false);
 
@@ -68,7 +69,7 @@ function RecommendationCard({ item }) {
       <div className="finder-rec-media-wrap">
         <a className="finder-rec-media" href={href} tabIndex={-1} aria-hidden="true">
           {l.cover ? <img src={l.cover} alt="" loading="lazy" /> : <Placeholder category={l.category} />}
-          <span className="card-condition">{l.condition === 'new' ? 'New' : 'Pre-loved'}</span>
+          <span className="card-condition">{t(l.condition === 'new' ? 'New' : 'Pre-loved')}</span>
         </a>
         <FavToggle listing={l} />
       </div>
@@ -76,9 +77,9 @@ function RecommendationCard({ item }) {
       <div className="finder-rec-body">
         <div className="finder-rec-badges">
           <span className="finder-badge">{badge}</span>
-          <span className="finder-score">{matchScore}% match</span>
-          {l.status === 'reserved' && <span className="finder-status-tag">Reserved</span>}
-          {l.negotiable && <span className="finder-status-tag">Negotiable</span>}
+          <span className="finder-score">{matchScore}% {t('match')}</span>
+          {l.status === 'reserved' && <span className="finder-status-tag">{t('Reserved')}</span>}
+          {l.negotiable && <span className="finder-status-tag">{t('Negotiable')}</span>}
         </div>
 
         <div className="finder-rec-top">
@@ -87,11 +88,11 @@ function RecommendationCard({ item }) {
         </div>
 
         <p className="finder-rec-meta">
-          {l.category} · {l.city} · {timeAgo(l.created_at)}
+          {t(l.category)} · {t(l.city)} · {timeAgo(l.created_at)}
         </p>
 
         {reason && <p className="finder-rec-reason">{reason}</p>}
-        {tradeoffs && <p className="finder-rec-tradeoff"><strong>Note:</strong> {tradeoffs}</p>}
+        {tradeoffs && <p className="finder-rec-tradeoff"><strong>{t('Note')}:</strong> {tradeoffs}</p>}
 
         <div className="finder-rec-footer">
           <div className="finder-rec-seller">
@@ -99,11 +100,11 @@ function RecommendationCard({ item }) {
             <SellerRating sellerId={l.user_id} average={l.seller_rating} count={l.seller_review_count} />
           </div>
           <div className="finder-rec-actions">
-            <a className="btn btn-quiet finder-btn-sm" href={href}>View listing</a>
+            <a className="btn btn-quiet finder-btn-sm" href={href}>{t('View listing')}</a>
             {canMessage && (
               <button className="btn btn-primary finder-btn-sm" type="button" disabled={startingChat} onClick={messageSeller}>
                 <MessageIcon />
-                {startingChat ? 'Opening…' : 'Message seller'}
+                {t(startingChat ? 'Opening…' : 'Message seller')}
               </button>
             )}
           </div>
@@ -117,6 +118,7 @@ export default function Finder() {
   useTitle('AI Finder - SduSell');
   const { params } = useRoute();
   const { toast } = useUI();
+  const { t } = useLocale();
   const { data: status } = useFetch(() => api('/agent/status'), []);
 
   const [savedKey, setSavedKey] = useState(() => readStorage(KEY_STORAGE));
@@ -192,7 +194,7 @@ export default function Finder() {
 
     if (!hasAnyKey) {
       setConfigOpen(true);
-      setError('Add your Gemini API key above before searching with the AI agent.');
+      setError(t('Add your Gemini API key above before searching with the AI agent.'));
       return;
     }
 
@@ -233,7 +235,7 @@ export default function Finder() {
         },
       ]);
     } catch (ex) {
-      setError(ex.message);
+      setError(t(ex.message));
       if (ex.status === 400 || ex.status === 401) {
         setConfigOpen(true);
       }
@@ -264,11 +266,10 @@ export default function Finder() {
     <div className="page finder-page">
       <div className="finder-head">
         <div>
-          <span className="eyebrow">Gemini AI Shopping Agent</span>
-          <h1 className="page-title">Find the product that fits you</h1>
+          <span className="eyebrow">{t('Gemini AI Shopping Agent')}</span>
+          <h1 className="page-title">{t('Find the product that fits you')}</h1>
           <p className="muted">
-            Describe what you need, your budget, or your campus city. The agent searches live SduSell listings,
-            compares specs and seller reviews, and ranks the best matches.
+            {t('Describe what you need, your budget, or your campus city. The agent searches live SduSell listings, compares specs and seller reviews, and ranks the best matches.')}
           </p>
         </div>
         <div className="finder-head-actions">
@@ -279,34 +280,34 @@ export default function Finder() {
             aria-expanded={String(configOpen)}
           >
             <span className={`finder-key-dot ${hasAnyKey ? 'is-ready' : 'is-missing'}`} aria-hidden="true" />
-            {savedKey ? 'Personal Gemini key' : serverKeyConfigured ? 'Server Gemini key' : 'Add Gemini API key'}
+            {t(savedKey ? 'Personal Gemini key' : serverKeyConfigured ? 'Server Gemini key' : 'Add Gemini API key')}
           </button>
           {messages.length > 0 && (
             <button className="btn btn-quiet finder-btn-sm" type="button" onClick={resetChat} disabled={busy}>
-              New search
+              {t('New search')}
             </button>
           )}
         </div>
       </div>
 
       {configOpen && (
-        <section className="finder-config" aria-label="Gemini API settings">
+        <section className="finder-config" aria-label={t('Gemini API settings')}>
           <form className="finder-config-form" onSubmit={saveKey}>
             <div className="finder-config-copy">
-              <h2>Gemini API Key</h2>
+              <h2>{t('Gemini API Key')}</h2>
               <p className="muted">
-                {serverKeyConfigured
+                {t(serverKeyConfigured
                   ? 'A server Gemini key is active. You can optionally enter your own key to override it.'
-                  : 'Enter a Google Gemini API key to power the agent. Your key stays in your browser and is never saved on our server.'}{' '}
+                  : 'Enter a Google Gemini API key to power the agent. Your key stays in your browser and is never saved on our server.')}{' '}
                 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">
-                  Get a key in Google AI Studio ↗
+                  {t('Get a key in Google AI Studio')} ↗
                 </a>
               </p>
             </div>
 
             <div className="finder-config-controls">
               <div className="field finder-key-field">
-                <label htmlFor="gemini-key-input">API Key</label>
+                <label htmlFor="gemini-key-input">{t('API Key')}</label>
                 <div className="finder-key-row">
                   <input
                     id="gemini-key-input"
@@ -322,13 +323,13 @@ export default function Finder() {
                     type="button"
                     onClick={() => setShowKey((s) => !s)}
                   >
-                    {showKey ? 'Hide' : 'Show'}
+                    {t(showKey ? 'Hide' : 'Show')}
                   </button>
                 </div>
               </div>
 
               <div className="field finder-model-field">
-                <label htmlFor="gemini-model-select">Gemini Model</label>
+                <label htmlFor="gemini-model-select">{t('Gemini Model')}</label>
                 <select
                   id="gemini-model-select"
                   value={model}
@@ -341,9 +342,9 @@ export default function Finder() {
               </div>
 
               <div className="finder-key-buttons">
-                <button className="btn btn-primary finder-btn-sm" type="submit">Save key</button>
+                <button className="btn btn-primary finder-btn-sm" type="submit">{t('Save key')}</button>
                 {savedKey && (
-                  <button className="btn btn-quiet finder-btn-sm" type="button" onClick={clearKey}>Clear</button>
+                  <button className="btn btn-quiet finder-btn-sm" type="button" onClick={clearKey}>{t('Clear')}</button>
                 )}
               </div>
             </div>
@@ -351,15 +352,14 @@ export default function Finder() {
         </section>
       )}
 
-      <section className="finder-shell" aria-label="AI Product Finder conversation">
+      <section className="finder-shell" aria-label={t('AI Product Finder conversation')}>
         <div className="finder-thread">
           {messages.length === 0 && (
             <div className="finder-empty">
               <div className="finder-empty-icon" aria-hidden="true">✦</div>
-              <h2>Tell me what you are looking for</h2>
+              <h2>{t('Tell me what you are looking for')}</h2>
               <p className="muted">
-                Mention your use case, max budget in tenge, preferred city (like Kaskelen or Almaty), or condition.
-                Works in English, Russian, and Kazakh.
+                {t('Mention your use case, max budget in tenge, preferred city (like Kaskelen or Almaty), or condition. Works in English, Russian, and Kazakh.')}
               </p>
               <div className="finder-starters">
                 {STARTER_PROMPTS.map((prompt) => (
@@ -367,10 +367,10 @@ export default function Finder() {
                     key={prompt}
                     type="button"
                     className="finder-starter-chip"
-                    onClick={() => sendPrompt(prompt)}
+                    onClick={() => sendPrompt(t(prompt))}
                     disabled={busy}
                   >
-                    {prompt}
+                    {t(prompt)}
                   </button>
                 ))}
               </div>
@@ -386,7 +386,7 @@ export default function Finder() {
                   {m.steps?.length > 0 && (
                     <details className="finder-steps">
                       <summary>
-                        Searched SduSell ({m.steps.length} {m.steps.length === 1 ? 'step' : 'steps'} · {m.model})
+                        {t('Searched SduSell')} ({t('Steps')}: {m.steps.length} · {m.model})
                       </summary>
                       <ul>
                         {m.steps.map((s, idx) => (
@@ -407,7 +407,7 @@ export default function Finder() {
                   )}
 
                   {m.followUpQuestions?.length > 0 && (
-                    <div className="finder-followups" aria-label="Suggested follow-ups">
+                    <div className="finder-followups" aria-label={t('Suggested follow-ups')}>
                       {m.followUpQuestions.map((q) => (
                         <button
                           key={q}
@@ -430,7 +430,7 @@ export default function Finder() {
             <div className="finder-turn is-agent" role="status" aria-live="polite">
               <div className="finder-thinking">
                 <span className="finder-spinner" aria-hidden="true" />
-                <span>Searching live SduSell listings and comparing matches…</span>
+                <span>{t('Searching live SduSell listings and comparing matches…')}</span>
               </div>
             </div>
           )}
@@ -447,17 +447,17 @@ export default function Finder() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={onKeyDown}
-              placeholder="e.g., I need a lightweight laptop for CS classes under 250,000 ₸ near Kaskelen or Almaty…"
-              aria-label="Describe what product you need"
+              placeholder={t('e.g., I need a lightweight laptop for CS classes under 250,000 ₸ near Kaskelen or Almaty…')}
+              aria-label={t('Describe what product you need')}
               maxLength={1500}
               disabled={busy}
             />
             <button className="btn btn-primary" type="submit" disabled={busy || !input.trim()}>
-              {busy ? 'Finding…' : 'Find matches'}
+              {t(busy ? 'Finding…' : 'Find matches')}
             </button>
           </div>
           <p className="finder-compose-hint">
-            Press Enter to search, Shift+Enter for a new line · Powered by {model}
+            {t('Press Enter to search, Shift+Enter for a new line')} · {t('Powered by')} {model}
           </p>
         </form>
       </section>

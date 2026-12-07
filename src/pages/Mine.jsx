@@ -4,7 +4,7 @@ import { useOpenAuth } from '../components/AuthDialog.jsx';
 import { EmptyState, PageError } from '../components/States.jsx';
 import { useSession } from '../context/Session.jsx';
 import { useUI } from '../context/UI.jsx';
-import { formatNumber, money, timeAgo } from '../lib/format.js';
+import { useLocale } from '../i18n/index.jsx';
 import { useFetch, useTitle } from '../lib/hooks.js';
 import { deleteListing, toggleSold } from '../lib/listingActions.js';
 
@@ -12,6 +12,7 @@ export default function Mine() {
   const { user } = useSession();
   const { toast, confirmAction } = useUI();
   const openAuth = useOpenAuth();
+  const { t, money, timeAgo, viewCount } = useLocale();
   useTitle('My listings - SduSell');
   const { data, error, reload } = useFetch(
     () => (user ? api('/listings?mine=1&limit=50') : Promise.resolve(null)), [user?.id]);
@@ -20,7 +21,7 @@ export default function Mine() {
     return (
       <div className="page narrow">
         <EmptyState title="Log in to see your listings" text="Your listings and their status appear here.">
-          <button className="btn btn-primary" type="button" onClick={() => openAuth('login')}>Log in</button>
+          <button className="btn btn-primary" type="button" onClick={() => openAuth('login')}>{t('Log in')}</button>
         </EmptyState>
       </div>
     );
@@ -31,8 +32,8 @@ export default function Mine() {
   return (
     <div className="page narrow">
       <div className="results-head">
-        <h1 className="page-title">My listings</h1>
-        <a className="btn btn-sun" href="#/sell">Post a listing</a>
+        <h1 className="page-title">{t('My listings')}</h1>
+        <a className="btn btn-sun" href="#/sell">{t('Post a listing')}</a>
       </div>
       {data.items.length ? (
         <ul className="rows">
@@ -44,22 +45,22 @@ export default function Mine() {
               <div className="row-main">
                 <a className="row-title" href={`#/listing/${l.id}`}>{l.title}</a>
                 <p className="price">{money(l.price)}</p>
-                <p className="muted">{`${l.status === 'sold' ? 'Sold' : 'Active'}. ${formatNumber(l.views)} ${l.views === 1 ? 'view' : 'views'}. Posted ${timeAgo(l.created_at)}.`}</p>
+                <p className="muted">{`${t(l.status === 'sold' ? 'Sold' : 'Active')}. ${viewCount(l.views)}. ${t('Posted')} ${timeAgo(l.created_at)}.`}</p>
               </div>
               <div className="row-actions">
-                <a className="btn btn-quiet" href={`#/edit/${l.id}`}>Edit</a>
+                <a className="btn btn-quiet" href={`#/edit/${l.id}`}>{t('Edit')}</a>
                 {!l.sale_completed && <button className="btn btn-quiet" type="button" onClick={async () => { if (await toggleSold(l, { toast })) reload(); }}>
-                  {l.status === 'sold' ? 'Mark as available' : 'Mark as sold'}
+                  {t(l.status === 'sold' ? 'Mark as available' : 'Mark as sold')}
                 </button>}
-                {l.sale_completed && <span className="hint">Completed deal</span>}
-                <button className="btn btn-danger-quiet" type="button" onClick={async () => { if (await deleteListing(l, { toast, confirmAction })) reload(); }}>Delete</button>
+                {l.sale_completed && <span className="hint">{t('Completed deal')}</span>}
+                <button className="btn btn-danger-quiet" type="button" onClick={async () => { if (await deleteListing(l, { toast, confirmAction })) reload(); }}>{t('Delete')}</button>
               </div>
             </li>
           ))}
         </ul>
       ) : (
         <EmptyState title="You have not posted anything yet" text="Sell something you no longer use. It only takes a minute.">
-          <a className="btn btn-primary" href="#/sell">Post your first listing</a>
+          <a className="btn btn-primary" href="#/sell">{t('Post your first listing')}</a>
         </EmptyState>
       )}
     </div>

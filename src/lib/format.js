@@ -1,24 +1,4 @@
-const nf = new Intl.NumberFormat('ru-RU');
-export const formatNumber = (n) => nf.format(n);
-export const money = (n) => (n === 0 ? 'Free' : `${nf.format(n)} ₸`);
-
-const parseSqlDate = (sqlDate) => new Date(sqlDate.replace(' ', 'T') + 'Z');
-
-export function timeAgo(sqlDate) {
-  const d = parseSqlDate(sqlDate);
-  const sec = (Date.now() - d.getTime()) / 1000;
-  if (sec < 60) return 'just now';
-  const min = Math.floor(sec / 60);
-  if (min < 60) return `${min} min ago`;
-  const hr = Math.floor(min / 60);
-  if (hr < 24) return `${hr} h ago`;
-  const day = Math.floor(hr / 24);
-  if (day < 30) return day === 1 ? 'yesterday' : `${day} days ago`;
-  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-}
-
-export const memberSince = (sqlDate) =>
-  parseSqlDate(sqlDate).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+// Number, money, relative-time and date formatting follow the chosen language: see useLocale() in ../i18n.
 
 export function prettyPhone(p) {
   const d = (p || '').replace(/\D/g, '');

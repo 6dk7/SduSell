@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api.js';
 import { useSession } from '../context/Session.jsx';
 import { useUI } from '../context/UI.jsx';
+import { useLocale } from '../i18n/index.jsx';
 import { CitySelect, Field } from './Field.jsx';
 
 function AuthForm({ initialMode, reason }) {
   const { meta, setSession } = useSession();
   const { toast, closeDialog } = useUI();
+  const { t } = useLocale();
   const [mode, setMode] = useState(initialMode);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -35,10 +37,10 @@ function AuthForm({ initialMode, reason }) {
 
   return (
     <div className="dialog-body">
-      <h2 className="dialog-title">{reason || 'Welcome to SduSell'}</h2>
+      <h2 className="dialog-title">{t(reason || 'Welcome to SduSell')}</h2>
       <div className="tabs" role="tablist">
         {[['login', 'Log in'], ['register', 'Create account']].map(([m, label]) => (
-          <button key={m} type="button" role="tab" className="tab" aria-selected={String(mode === m)} onClick={() => switchMode(m)}>{label}</button>
+          <button key={m} type="button" role="tab" className="tab" aria-selected={String(mode === m)} onClick={() => switchMode(m)}>{t(label)}</button>
         ))}
       </div>
       <form className="form" noValidate onSubmit={submit} ref={formRef} key={mode}>
@@ -53,8 +55,8 @@ function AuthForm({ initialMode, reason }) {
         <Field label="Password" hint={isLogin ? null : 'At least 8 characters.'}>
           <input name="password" type="password" autoComplete={isLogin ? 'current-password' : 'new-password'} required minLength={8} />
         </Field>
-        <p className="form-error" role="alert">{error}</p>
-        <button className="btn btn-primary btn-block" type="submit" disabled={busy}>{isLogin ? 'Log in' : 'Create account'}</button>
+        <p className="form-error" role="alert">{t(error)}</p>
+        <button className="btn btn-primary btn-block" type="submit" disabled={busy}>{t(isLogin ? 'Log in' : 'Create account')}</button>
       </form>
     </div>
   );

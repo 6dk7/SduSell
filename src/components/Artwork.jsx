@@ -1,4 +1,5 @@
 import { CATEGORY_ICON, PRODUCT_ART, catStyle } from '../lib/categories.js';
+import { useLocale } from '../i18n/index.jsx';
 
 // The SVG markup comes from constants in lib/categories.js, never from user input.
 export function Artwork({ type, className = 'product-art' }) {
@@ -14,10 +15,11 @@ export function Artwork({ type, className = 'product-art' }) {
 
 export function Placeholder({ category }) {
   const s = catStyle(category);
+  const { t } = useLocale();
   return (
     <div className="ph" style={{ '--ph-bg': s.bg, '--ph-fg': s.fg }}>
       <Artwork type={category} />
-      <span className="ph-label">No photo</span>
+      <span className="ph-label">{t('No photo')}</span>
     </div>
   );
 }

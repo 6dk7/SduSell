@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api } from '../lib/api.js';
-import { money, timeAgo } from '../lib/format.js';
+import { useLocale } from '../i18n/index.jsx';
 import { useTitle } from '../lib/hooks.js';
 import { useSession } from '../context/Session.jsx';
 import { useChat } from '../context/Chat.jsx';
@@ -15,20 +15,21 @@ function Avatar({ name }) {
 
 function Inbox({ selected }) {
   const { items, loading, error, refresh } = useChat();
-  return <aside className="chat-inbox" aria-label="Conversations">
-    <div className="chat-inbox-heading"><h2>Your conversations</h2><span>{items.length}</span></div>
-    {error && <div className="chat-notice" role="status">Could not update conversations. <button type="button" className="link-btn" onClick={refresh}>Retry</button></div>}
-    {loading && !items.length && <p className="chat-inbox-note" role="status">Loading conversations…</p>}
-    {!loading && !items.length && <div className="chat-inbox-note"><MessageIcon /><h3>Your next conversation starts with a find.</h3><p>Open a listing and choose “Message seller”.</p><a href="#/">Explore listings →</a></div>}
+  const { t, timeAgo } = useLocale();
+  return <aside className="chat-inbox" aria-label={t('Conversations')}>
+    <div className="chat-inbox-heading"><h2>{t('Your conversations')}</h2><span>{items.length}</span></div>
+    {error && <div className="chat-notice" role="status">{t('Could not update conversations.')} <button type="button" className="link-btn" onClick={refresh}>{t('Retry')}</button></div>}
+    {loading && !items.length && <p className="chat-inbox-note" role="status">{t('Loading conversations…')}</p>}
+    {!loading && !items.length && <div className="chat-inbox-note"><MessageIcon /><h3>{t('Your next conversation starts with a find.')}</h3><p>{t('Open a listing and choose “Message seller”.')}</p><a href="#/">{t('Explore listings')} →</a></div>}
     <ul className="chat-threads">{items.map((c) => <li key={c.id}>
       <a className={`chat-thread${selected === c.id ? ' is-selected' : ''}`} href={`#/messages/${c.id}`} aria-current={selected === c.id ? 'page' : undefined}>
         <Avatar name={c.other_user.name} />
         <div className="chat-thread-copy">
           <div className="chat-thread-top"><strong>{c.other_user.name}</strong><time>{timeAgo(c.updated_at)}</time></div>
           <p className="chat-thread-listing">{c.listing_title}</p>
-          <p className="chat-thread-preview">{c.last_message ? c.last_message.body : 'Say hello to get started'}</p>
+          <p className="chat-thread-preview">{c.last_message ? c.last_message.body : t('Say hello to get started')}</p>
         </div>
-        {c.unread_count > 0 && <span className="unread-badge" aria-label={`${c.unread_count} unread messages`}>{c.unread_count > 99 ? '99+' : c.unread_count}</span>}
+        {c.unread_count > 0 && <span className="unread-badge" aria-label={`${c.unread_count} ${t('unread messages')}`}>{c.unread_count > 99 ? '99+' : c.unread_count}</span>}
       </a>
     </li>)}</ul>
   </aside>;
@@ -39,6 +40,7 @@ const dateOf = (value) => new Date(value.replace(' ', 'T') + 'Z');
 
 function Conversation({ id, user }) {
   const { refresh } = useChat();
+  const { t, money, formatDate, tag } = useLocale();
   const [conversation, setConversation] = useState(null);
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -173,7 +175,7 @@ function Conversation({ id, user }) {
       setDraft('');
       refresh();
       reload.current();
-    } catch (ex) { if (alive.current) setSendError(ex.message); }
+    } catch (ex) { if (alive.current) setSendError(t(ex.message)); }
     finally {
       sendBusy.current = false;
       if (alive.current) { setSending(false); requestAnimationFrame(() => textarea.current?.focus()); }
@@ -186,75 +188,76 @@ function Conversation({ id, user }) {
     if (list.current) list.current.scrollTop = list.current.scrollHeight;
   };
 
-  if (loading) return <section className="chat-room"><p className="chat-loading" role="status">Opening conversation…</p></section>;
+  if (loading) return <section className="chat-room"><p className="chat-loading" role="status">{t('Opening conversation…')}</p></section>;
   if (!conversation || error?.status === 403 || error?.status === 404) return <section className="chat-room">
-    <a className="chat-back" href="#/messages">← All messages</a>
+    <a className="chat-back" href="#/messages">← {t('All messages')}</a>
     <EmptyState title="Conversation unavailable" text={error?.message || 'We could not open this conversation.'}>
-      <button className="btn btn-primary" onClick={() => reload.current()}>Try again</button>
+      <button className="btn btn-primary" onClick={() => reload.current()}>{t('Try again')}</button>
     </EmptyState>
   </section>;
 
   const c = conversation;
-  return <section className="chat-room" aria-label={`Conversation with ${c.other_user.name}`}>
+  return <section className="chat-room" aria-label={t(`Conversation with ${c.other_user.name}`)}>
     <header className="chat-room-heading">
-      <a className="chat-back" href="#/messages" aria-label="Back to all messages">←</a>
+      <a className="chat-back" href="#/messages" aria-label={t('Back to all messages')}>←</a>
       <Avatar name={c.other_user.name} />
-      <div><h2>{c.other_user.name}</h2><p className="muted">About your campus find</p></div>
+      <div><h2>{c.other_user.name}</h2><p className="muted">{t('About your campus find')}</p></div>
     </header>
     <div className="chat-item">
       {c.listing_cover ? <img src={c.listing_cover} alt="" onError={(e) => { e.currentTarget.hidden = true; }} /> : <span className="chat-item-icon"><MessageIcon /></span>}
       <div>{c.listing_id && ['active', 'reserved'].includes(c.listing_status)
         ? <a href={`#/listing/${c.listing_id}`}>{c.listing_title}</a>
         : <strong>{c.listing_title}</strong>}
-        <p>{money(c.listing_price)}{c.listing_status !== 'active' && <span className="chat-item-status">{c.listing_status === 'deleted' ? 'Listing removed' : c.listing_status === 'reserved' ? 'Reserved' : 'Sold'}</span>}</p>
+        <p>{money(c.listing_price)}{c.listing_status !== 'active' && <span className="chat-item-status">{t(c.listing_status === 'deleted' ? 'Listing removed' : c.listing_status === 'reserved' ? 'Reserved' : 'Sold')}</span>}</p>
       </div>
     </div>
     <DealReview key={c.id} conversation={c} onUpdated={(next) => { setConversation(next); refresh(); reload.current(); }} />
-    {error && <div className="chat-notice" role="status">Messages could not update. Your draft is kept. <button type="button" className="link-btn" onClick={() => reload.current()}>Retry</button></div>}
-    <div className="chat-message-list" ref={list} tabIndex={0} aria-label="Message history" onScroll={() => {
+    {error && <div className="chat-notice" role="status">{t('Messages could not update. Your draft is kept.')} <button type="button" className="link-btn" onClick={() => reload.current()}>{t('Retry')}</button></div>}
+    <div className="chat-message-list" ref={list} tabIndex={0} aria-label={t('Message history')} onScroll={() => {
       const el = list.current;
       bottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
       setAtBottom(bottom.current);
     }}>
-      {hasOlder && <button className="btn btn-quiet chat-load-older" type="button" disabled={olderBusy} onClick={loadOlder}>{olderBusy ? 'Loading…' : 'Load earlier messages'}</button>}
-      {!messages.length && <div className="chat-first-message"><span><MessageIcon /></span><h3>A good find starts with hello.</h3><p>Ask about availability, condition or where to meet.</p><button className="btn btn-quiet" type="button" onClick={() => { setDraft('Hi! Is this still available?'); textarea.current?.focus(); }}>Is this still available?</button></div>}
+      {hasOlder && <button className="btn btn-quiet chat-load-older" type="button" disabled={olderBusy} onClick={loadOlder}>{t(olderBusy ? 'Loading…' : 'Load earlier messages')}</button>}
+      {!messages.length && <div className="chat-first-message"><span><MessageIcon /></span><h3>{t('A good find starts with hello.')}</h3><p>{t('Ask about availability, condition or where to meet.')}</p><button className="btn btn-quiet" type="button" onClick={() => { setDraft(t('Hi! Is this still available?')); textarea.current?.focus(); }}>{t('Is this still available?')}</button></div>}
       <ol className="chat-bubbles">{messages.map((message, index) => {
         const mine = message.sender_id === user.id;
         const date = dateOf(message.created_at);
         const showDate = !index || dateOf(messages[index - 1].created_at).toDateString() !== date.toDateString();
         return <li key={message.id}>
-          {showDate && <p className="chat-date">{date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</p>}
+          {showDate && <p className="chat-date">{formatDate(date)}</p>}
           <div className={`chat-bubble${mine ? ' is-mine' : ''}`}>
-            <span className="visually-hidden">{mine ? 'You' : c.other_user.name}: </span>
-            <p>{message.body}</p><time dateTime={date.toISOString()}>{date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>
+            <span className="visually-hidden">{mine ? t('You') : c.other_user.name}: </span>
+            <p>{message.body}</p><time dateTime={date.toISOString()}>{date.toLocaleTimeString(tag, { hour: '2-digit', minute: '2-digit' })}</time>
           </div>
         </li>;
       })}</ol>
     </div>
-    <p className="visually-hidden" role="status">{messages.length ? `${messages.length} messages loaded. Latest message ${messages.at(-1).sender_id === user.id ? 'sent by you' : `from ${c.other_user.name}`}.` : 'No messages yet.'}</p>
-    {!atBottom && <button className="chat-jump" type="button" onClick={jumpToLatest}>↓ Latest messages</button>}
+    <p className="visually-hidden" role="status">{messages.length ? `${t('Messages loaded:')} ${messages.length}. ${messages.at(-1).sender_id === user.id ? t('Latest message sent by you.') : t(`Latest message from ${c.other_user.name}.`)}` : t('No messages yet.')}</p>
+    {!atBottom && <button className="chat-jump" type="button" onClick={jumpToLatest}>↓ {t('Latest messages')}</button>}
     <form className="chat-compose" onSubmit={send}>
-      <label className="visually-hidden" htmlFor="chat-message">Your message</label>
-      <textarea ref={textarea} id="chat-message" rows={2} maxLength={2000} placeholder="Write a message…" value={draft} disabled={sending} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => {
+      <label className="visually-hidden" htmlFor="chat-message">{t('Your message')}</label>
+      <textarea ref={textarea} id="chat-message" rows={2} maxLength={2000} placeholder={t('Write a message…')} value={draft} disabled={sending} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => {
         if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && !e.repeat) { e.preventDefault(); e.currentTarget.form.requestSubmit(); }
       }} />
-      <button className="btn btn-primary" type="submit" disabled={sending || !draft.trim()}>{sending ? 'Sending…' : 'Send'}<span aria-hidden="true">↗</span></button>
-      <div className="chat-compose-meta"><span>{sendError ? <span className="form-error" role="alert">{sendError} Press Send to retry.</span> : 'Enter to send · Shift + Enter for a new line'}</span><span>{draft.length}/2000</span></div>
+      <button className="btn btn-primary" type="submit" disabled={sending || !draft.trim()}>{t(sending ? 'Sending…' : 'Send')}<span aria-hidden="true">↗</span></button>
+      <div className="chat-compose-meta"><span>{sendError ? <span className="form-error" role="alert">{sendError} {t('Press Send to retry.')}</span> : t('Enter to send · Shift + Enter for a new line')}</span><span>{draft.length}/2000</span></div>
     </form>
   </section>;
 }
 
 export default function Messages({ conversationId }) {
   const { user } = useSession();
+  const { t } = useLocale();
   const { unread_count } = useChat();
   const openAuth = useOpenAuth();
   useTitle(`${unread_count ? `(${unread_count}) ` : ''}Messages - SduSell`);
-  if (!user) return <div className="page narrow"><EmptyState title="Your conversations live here" text="Log in to message sellers and keep track of your campus finds."><button className="btn btn-primary" onClick={() => openAuth('login', 'Log in to view messages')}>Log in</button></EmptyState></div>;
+  if (!user) return <div className="page narrow"><EmptyState title="Your conversations live here" text="Log in to message sellers and keep track of your campus finds."><button className="btn btn-primary" onClick={() => openAuth('login', 'Log in to view messages')}>{t('Log in')}</button></EmptyState></div>;
   return <div className="page messages-page">
-    <div className="messages-heading"><div><p className="eyebrow">FROM A FIND TO A CONVERSATION</p><h1 className="page-title">Messages<span className="chat-heading-dot">.</span></h1></div><p>Ask. Agree. Meet on campus.</p></div>
+    <div className="messages-heading"><div><p className="eyebrow">{t('FROM A FIND TO A CONVERSATION')}</p><h1 className="page-title">{t('Messages')}<span className="chat-heading-dot">.</span></h1></div><p>{t('Ask. Agree. Meet on campus.')}</p></div>
     <div className={`chat-layout${conversationId !== null ? ' has-conversation' : ''}`}>
       <Inbox selected={conversationId} />
-      {conversationId !== null ? <Conversation key={`${user.id}:${conversationId}`} id={conversationId} user={user} /> : <section className="chat-welcome"><span className="chat-welcome-icon"><MessageIcon /></span><h2>Good finds.<br />Better conversations.</h2><p>Choose a conversation, or find something<br />you love and message the seller.</p><a className="btn btn-primary" href="#/">Explore the marketplace ↗</a><p className="chat-welcome-note">Your messages stay between you and the other person.</p></section>}
+      {conversationId !== null ? <Conversation key={`${user.id}:${conversationId}`} id={conversationId} user={user} /> : <section className="chat-welcome"><span className="chat-welcome-icon"><MessageIcon /></span><h2>{t('Good finds.')}<br />{t('Better conversations.')}</h2><p>{t('Choose a conversation, or find something you love and message the seller.')}</p><a className="btn btn-primary" href="#/">{t('Explore the marketplace')} ↗</a><p className="chat-welcome-note">{t('Your messages stay between you and the other person.')}</p></section>}
     </div>
   </div>;
 }

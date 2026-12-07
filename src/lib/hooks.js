@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLocale } from '../i18n/index.jsx';
 
+// "Page - SduSell": the page part is translated, listing titles pass through unchanged.
 export function useTitle(title) {
-  useEffect(() => { document.title = title; }, [title]);
+  const { t } = useLocale();
+  useEffect(() => {
+    const suffix = ' - SduSell';
+    document.title = title.endsWith(suffix) ? t(title.slice(0, -suffix.length)) + suffix : t(title);
+  }, [title, t]);
 }
 
 // Load data for a page. Keeps the previous data on screen while a new request

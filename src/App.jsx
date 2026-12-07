@@ -3,6 +3,7 @@ import { Footer, Header } from './components/Header.jsx';
 import { NotFound } from './components/States.jsx';
 import { useSession } from './context/Session.jsx';
 import { useRoute } from './lib/router.js';
+import { useLocale } from './i18n/index.jsx';
 import Discovery from './pages/Discovery.jsx';
 import Favorites from './pages/Favorites.jsx';
 import Finder from './pages/Finder.jsx';
@@ -34,6 +35,7 @@ function Page() {
 
 export default function App() {
   const { ready } = useSession();
+  const { t } = useLocale();
   const { hash } = useRoute();
 
   // New page, back to the top. Filters on the home page change the hash too, as before.
@@ -41,7 +43,7 @@ export default function App() {
 
   return (
     <>
-      <a className="skip" href="#/" id="skip" onClick={(e) => { e.preventDefault(); document.getElementById('app')?.focus(); }}>Skip to content</a>
+      <a className="skip" href="#/" id="skip" onClick={(e) => { e.preventDefault(); document.getElementById('app')?.focus(); }}>{t('Skip to content')}</a>
       <Header />
       <main id="app" tabIndex={-1}>{ready ? <Page /> : null}</main>
       <Footer />

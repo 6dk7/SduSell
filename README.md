@@ -38,7 +38,7 @@ Demo login after seeding: `demo@sdusell.kz` / `password123`.
 Other commands:
 
 ```bash
-npm test                              # discovery, chat, profile and review tests; throwaway databases
+npm test                              # discovery, chat, profile, review, theme and i18n tests; throwaway databases
 node server/seed.js --reset           # wipe everything and reseed
 PORT=8080 npm start                   # change the port
 ```
@@ -58,6 +58,7 @@ PORT=8080 npm start                   # change the port
 - SDU Finds (`/#/discover`): swipeable discovery cards, saved interests, persistent hidden listings and explained recommendations
 - Works on phones; keyboard focus is visible; reduced motion is respected
 - Light and dark themes with a header toggle, saved preference and system-theme default
+- Three interface languages (English, Russian, Kazakh) with a header switcher; the choice is saved and defaults to the browser language. Prices, dates, plurals and relative times follow the chosen language
 
 ## Project layout
 
@@ -70,7 +71,9 @@ src/
   main.jsx         entry: providers + <App />
   App.jsx          layout and hash routes
   styles.css       marketplace and chat design
-  context/         Session, UI (toast, dialog), Chat (shared inbox and unread counts)
+  context/         Session, UI (toast, dialog), Chat (shared inbox and unread counts), Theme
+  i18n/            Locale provider + useLocale() (t, money, dates, plurals), language switcher,
+                   dictionaries.js / extra.js (EN keys -> RU and KK), translate.js (pure, tested)
   lib/             api.js, router.js (hash routing hook), hooks.js (useFetch), format.js, categories.js
   components/      Header/Footer, AuthDialog, FavToggle, ListingCard, Field, Artwork, States
   pages/           Home, Discovery, Listing, Sell (new + edit), Mine, Favorites, Messages, Profile, Seller
@@ -177,3 +180,7 @@ These are seller-confirmed deals: SduSell does not process payments or independe
 ## Light and dark themes
 
 Use the moon/sun button in the header to switch themes, with or without signing in. The choice is stored in this browser and survives reloads; other open SduSell tabs follow the change. On a first visit, the theme follows the device preference until a theme is selected manually. If browser storage is blocked, the toggle still works for the current visit. The initial theme is applied before styles load, and native form controls follow the selected color scheme. Photos and product illustrations retain their original colors.
+
+## Translations
+
+All visible text goes through `t('English text')` from `useLocale()` (`src/i18n`). The English string is the key; if a Russian or Kazakh translation is missing, the English text is shown. To translate a new string, add it to both `ruExtra` and `kkExtra` in `src/i18n/extra.js` (`npm test` checks that the two languages have the same keys). Strings with a changing part (names, counts) are handled by the patterns in `src/i18n/translate.js` or by helpers such as `listingCount` and `timeAgo` in the locale context.
